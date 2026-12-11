@@ -1,13 +1,16 @@
-name: Build Android APK
+name: Build & Publish Tymora APK
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
-    name: Build Cadence Debug APK
+    name: Build & Release Tymora APK
     runs-on: ubuntu-latest
 
     steps:
@@ -28,12 +31,25 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Build Release APK
+        run: |
+          gradle assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk Tymora-v1.0.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cadence-android-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: tymora-android-apk
+          path: Tymora-v1.0.0.apk
           if-no-files-found: error
+
+      - name: Publish Public GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Tymora v1.0.0
+          body: |
+            **Tymora — Remember. Plan. Do.**
+            Download **Tymora-v1.0.0.apk** below and tap it on your Android phone to install.
+          make_latest: true
+          files: Tymora-v1.0.0.apk
