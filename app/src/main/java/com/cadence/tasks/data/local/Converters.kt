@@ -1,0 +1,29 @@
+package com.cadence.tasks.data.local
+
+import androidx.room.TypeConverter
+import com.cadence.tasks.data.model.Priority
+import com.cadence.tasks.data.model.RecurrenceType
+import com.cadence.tasks.data.model.ReminderMode
+
+class Converters {
+    @TypeConverter
+    fun fromReminderMode(value: ReminderMode): String = value.name
+
+    @TypeConverter
+    fun toReminderMode(value: String): ReminderMode =
+        runCatching { ReminderMode.valueOf(value) }.getOrDefault(ReminderMode.NONE)
+
+    @TypeConverter
+    fun fromRecurrenceType(value: RecurrenceType): String = value.name
+
+    @TypeConverter
+    fun toRecurrenceType(value: String): RecurrenceType =
+        runCatching { RecurrenceType.valueOf(value) }.getOrDefault(RecurrenceType.NONE)
+
+    @TypeConverter
+    fun fromPriority(value: Priority): String = value.name
+
+    @TypeConverter
+    fun toPriority(value: String): Priority =
+        runCatching { Priority.valueOf(value) }.getOrDefault(Priority.MEDIUM)
+}

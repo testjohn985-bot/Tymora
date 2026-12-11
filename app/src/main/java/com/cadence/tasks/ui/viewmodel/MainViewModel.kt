@@ -1,0 +1,259 @@
+package com.cadence.tasks.ui.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.cadence.tasks.AppContainer
+import com.cadence.tasks.alarm.NotificationHelper
+import com.cadence.tasks.data.backup.RestoreSummary
+import com.cadence.tasks.data.local.CategoryEntity
+import com.cadence.tasks.data.local.CompletionHistoryEntity
+import com.cadence.tasks.data.local.SubtaskEntity
+import com.cadence.tasks.data.local.TaskEntity
+import com.cadence.tasks.data.local.TaskWithDetails
+import com.cadence.tasks.data.model.Priority
+import com.cadence.tasks.data.model.RecurrenceType
+import com.cadence.tasks.data.model.ReminderMode
+import com.cadence.tasks.data.model.ThemeMode
+import com.cadence.tasks.data.preferences.UserSettings
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+enum class TaskFilter(val label: String) {
+    ALL("All"),
+    TODAY("Today"),
+    UPCOMING("Upcoming"),
+    OVERDUE("Overdue"),
+    RECURRING("Recurring"),
+    COMPLETED("Completed")
+}
+
+data class PermissionStatus(
+    val hasNotifications: Boolean = true,
+    val canExactAlarms: Boolean = true
+)
+
+data class TaskFilterState(
+    val searchQuery: String = "",
+    val quickFilter: TaskFilter = TaskFilter.ALL,
+    val categoryId: Long? = null,
+    val priority: Priority? = null,
+    val reminderMode: ReminderMode? = null,
+    val tag: String? = null
+)
+
+class MainViewModel(
+    private val app: Application,
+    private val container: AppContainer
+) : AndroidViewModel(app) {
+
+    private val repository = container.repository
+    private val preferences = container.preferences
+    private val backupManager = container.backupManager
+
+    val allTasks: StateFlow<List<TaskWithDetails>> = repository.tasksFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val categories: StateFlow<List<CategoryEntity>> = repository.categoriesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val history: StateFlow<List<CompletionHistoryEntity>> = repository.historyFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val settings: StateFlow<UserSettings> = preferences.settingsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
+
+    private val _filterState = MutableStateFlow(TaskFilterState())
+    val filterState: StateFlow<TaskFilterState> = _filterState
+
+    private val _permissionStatus = MutableStateFlow(readPermissions())
+    val permissionStatus: StateFlow<PermissionStatus> = _permissionStatus
+
+    val filteredTasks: StateFlow<List<TaskWithDetails>> = combine(allTasks, _filterState) { tasks, filter ->
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val now = System.currentTimeMillis()
+        val q = filter.searchQuery.trim().lowercase()
+
+        tasks.filter { item ->
+            val t = item.task
+            val matchesQuery = if (q.isEmpty()) true else {
+                t.title.lowercase().contains(q) ||
+                    t.notes.lowercase().contains(q) ||
+                    t.tagsCsv.lowercase().contains(q) ||
+                    (item.category?.name?.lowercase()?.contains(q) == true) ||
+                    item.subtasks.any { it.title.lowercase().contains(q) }
+            }
+
+            val dueDate = t.dueAtMillis?.let {
+                Instant.ofEpochMilli(it).atZone(zone).toLocalDate()
+            }
+
+            val matchesQuickFilter = when (filter.quickFilter) {
+                TaskFilter.ALL -> !t.isCompleted
+                TaskFilter.TODAY -> !t.isCompleted && dueDate == today
+                TaskFilter.UPCOMING -> !t.isCompleted && dueDate != null && dueDate.isAfter(today)
+                TaskFilter.OVERDUE -> !t.isCompleted && t.dueAtMillis != null && t.dueAtMillis < now
+                TaskFilter.RECURRING -> !t.isCompleted && t.recurrenceType != RecurrenceType.NONE
+                TaskFilter.COMPLETED -> t.isCompleted
+            }
+
+            val matchesCategory = filter.categoryId == null || t.categoryId == filter.categoryId
+            val matchesPriority = filter.priority == null || t.priority == filter.priority
+            val matchesMode = filter.reminderMode == null || t.reminderMode == filter.reminderMode
+            val matchesTag = filter.tag == null || t.tagList().any { it.equals(filter.tag, ignoreCase = true) }
+
+            matchesQuery && matchesQuickFilter && matchesCategory && matchesPriority && matchesMode && matchesTag
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun refreshPermissions() {
+        _permissionStatus.value = readPermissions()
+    }
+
+    private fun readPermissions(): PermissionStatus {
+        return PermissionStatus(
+            hasNotifications = NotificationHelper.hasNotificationPermission(app),
+            canExactAlarms = container.alarmScheduler.canScheduleExactAlarms()
+        )
+    }
+
+    fun updateSearchQuery(query: String) {
+        _filterState.value = _filterState.value.copy(searchQuery = query)
+    }
+
+    fun updateQuickFilter(filter: TaskFilter) {
+        _filterState.value = _filterState.value.copy(quickFilter = filter)
+    }
+
+    fun updateCategoryFilter(categoryId: Long?) {
+        _filterState.value = _filterState.value.copy(categoryId = categoryId)
+    }
+
+    fun updatePriorityFilter(priority: Priority?) {
+        _filterState.value = _filterState.value.copy(priority = priority)
+    }
+
+    fun updateReminderModeFilter(mode: ReminderMode?) {
+        _filterState.value = _filterState.value.copy(reminderMode = mode)
+    }
+
+    fun updateTagFilter(tag: String?) {
+        _filterState.value = _filterState.value.copy(tag = tag)
+    }
+
+    fun clearExtraFilters() {
+        _filterState.value = _filterState.value.copy(
+            categoryId = null,
+            priority = null,
+            reminderMode = null,
+            tag = null
+        )
+    }
+
+    fun saveTask(task: TaskEntity, subtasks: List<SubtaskEntity>, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.saveTask(task, subtasks)
+            onDone()
+        }
+    }
+
+    fun deleteTask(taskId: Long) {
+        viewModelScope.launch { repository.deleteTask(taskId) }
+    }
+
+    fun completeTask(taskId: Long) {
+        viewModelScope.launch { repository.completeTask(taskId) }
+    }
+
+    fun reopenTask(taskId: Long) {
+        viewModelScope.launch { repository.reopenTask(taskId) }
+    }
+
+    fun toggleSubtask(subtask: SubtaskEntity) {
+        viewModelScope.launch { repository.toggleSubtask(subtask) }
+    }
+
+    fun snoozeTask(taskId: Long, minutes: Int) {
+        viewModelScope.launch { repository.snoozeTask(taskId, minutes) }
+    }
+
+    fun clearSnooze(taskId: Long) {
+        viewModelScope.launch { repository.clearSnooze(taskId) }
+    }
+
+    fun saveCategory(name: String, colorHex: Long, existingId: Long = 0L) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            repository.saveCategory(
+                CategoryEntity(
+                    id = existingId,
+                    name = trimmed,
+                    colorHex = colorHex
+                )
+            )
+        }
+    }
+
+    fun deleteCategory(categoryId: Long) {
+        viewModelScope.launch {
+            if (_filterState.value.categoryId == categoryId) {
+                _filterState.value = _filterState.value.copy(categoryId = null)
+            }
+            repository.deleteCategory(categoryId)
+        }
+    }
+
+    fun deleteHistoryEntry(historyId: Long) {
+        viewModelScope.launch { repository.deleteHistoryEntry(historyId) }
+    }
+
+    fun clearHistory() {
+        viewModelScope.launch { repository.clearHistory() }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { preferences.setThemeMode(mode) }
+    }
+
+    fun setUseDynamicColor(enabled: Boolean) {
+        viewModelScope.launch { preferences.setUseDynamicColor(enabled) }
+    }
+
+    fun setDefaultSnoozeMinutes(minutes: Int) {
+        viewModelScope.launch { preferences.setDefaultSnoozeMinutes(minutes) }
+    }
+
+    fun setDefaultSoundEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setDefaultSoundEnabled(enabled) }
+    }
+
+    fun setDefaultVibrationEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setDefaultVibrationEnabled(enabled) }
+    }
+
+    suspend fun exportBackupJson(): String = backupManager.exportJson()
+
+    suspend fun importBackupJson(raw: String, replaceExisting: Boolean): Result<RestoreSummary> =
+        backupManager.importJson(raw, replaceExisting)
+
+    class Factory(
+        private val application: Application,
+        private val container: AppContainer
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return MainViewModel(application, container) as T
+        }
+    }
+}

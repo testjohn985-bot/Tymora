@@ -1,0 +1,343 @@
+package com.cadence.tasks.ui.screens
+
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.cadence.tasks.data.local.CategoryEntity
+import com.cadence.tasks.data.model.ThemeMode
+import com.cadence.tasks.data.preferences.UserSettings
+import com.cadence.tasks.ui.components.NewCategoryDialog
+import com.cadence.tasks.ui.viewmodel.PermissionStatus
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(
+    settings: UserSettings,
+    categories: List<CategoryEntity>,
+    permissionStatus: PermissionStatus,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onDynamicColorChange: (Boolean) -> Unit,
+    onDefaultSnoozeChange: (Int) -> Unit,
+    onDefaultSoundChange: (Boolean) -> Unit,
+    onDefaultVibrationChange: (Boolean) -> Unit,
+    onRequestNotificationPermission: () -> Unit,
+    onRequestExactAlarmPermission: () -> Unit,
+    onSaveCategory: (String, Long, Long) -> Unit,
+    onDeleteCategory: (Long) -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: (replaceExisting: Boolean) -> Unit
+) {
+    var editingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
+    var showNewCategory by remember { mutableStateOf(false) }
+    var showRestoreModeDialog by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        }
+
+        // Appearance
+        item {
+            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Appearance", style = MaterialTheme.typography.titleMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ThemeMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = settings.themeMode == mode,
+                                onClick = { onThemeModeChange(mode) },
+                                label = { Text(mode.label) }
+                            )
+                        }
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Wallpaper Dynamic Colors", style = MaterialTheme.typography.bodyLarge)
+                            Switch(
+                                checked = settings.useDynamicColor,
+                                onCheckedChange = onDynamicColorChange
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Reminder & Snooze Defaults
+        item {
+            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Reminder Defaults", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Quick Snooze Duration",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(5, 10, 15, 30).forEach { mins ->
+                            FilterChip(
+                                selected = settings.defaultSnoozeMinutes == mins,
+                                onClick = { onDefaultSnoozeChange(mins) },
+                                label = { Text("${mins}m") }
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Default Sound", style = MaterialTheme.typography.bodyLarge)
+                        Switch(
+                            checked = settings.defaultSoundEnabled,
+                            onCheckedChange = onDefaultSoundChange
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Default Vibration", style = MaterialTheme.typography.bodyLarge)
+                        Switch(
+                            checked = settings.defaultVibrationEnabled,
+                            onCheckedChange = onDefaultVibrationChange
+                        )
+                    }
+                }
+            }
+        }
+
+        // Android Permissions Health
+        item {
+            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Android Permissions", style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Notifications", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = if (permissionStatus.hasNotifications) "Granted" else "Permission needed",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (permissionStatus.hasNotifications) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                            )
+                        }
+                        if (!permissionStatus.hasNotifications) {
+                            OutlinedButton(onClick = onRequestNotificationPermission) {
+                                Text("Allow")
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Exact Alarms", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = if (permissionStatus.canExactAlarms) "Allowed" else "Needed for exact alarm timing",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (permissionStatus.canExactAlarms) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error
+                            )
+                        }
+                        if (!permissionStatus.canExactAlarms) {
+                            OutlinedButton(onClick = onRequestExactAlarmPermission) {
+                                Text("Configure")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Categories Manager
+        item {
+            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Categories", style = MaterialTheme.typography.titleMedium)
+                        TextButton(onClick = { showNewCategory = true }) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Add")
+                        }
+                    }
+                    categories.forEach { cat ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(cat.colorHex))
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = cat.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = { editingCategory = cat }) {
+                                Icon(Icons.Rounded.Edit, contentDescription = "Edit category")
+                            }
+                            IconButton(onClick = { onDeleteCategory(cat.id) }) {
+                                Icon(Icons.Rounded.Delete, contentDescription = "Delete category")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Offline Backup & Restore
+        item {
+            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Offline Backup & Restore", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Export all tasks, checklists, categories, history, and preferences into a portable JSON file on your device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = onExportBackup,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Export")
+                        }
+                        OutlinedButton(
+                            onClick = { showRestoreModeDialog = true },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Restore")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showNewCategory) {
+        NewCategoryDialog(
+            onDismiss = { showNewCategory = false },
+            onConfirm = { name, color ->
+                onSaveCategory(name, color, 0L)
+                showNewCategory = false
+            }
+        )
+    }
+
+    editingCategory?.let { cat ->
+        NewCategoryDialog(
+            initialName = cat.name,
+            initialColor = cat.colorHex,
+            onDismiss = { editingCategory = null },
+            onConfirm = { name, color ->
+                onSaveCategory(name, color, cat.id)
+                editingCategory = null
+            }
+        )
+    }
+
+    if (showRestoreModeDialog) {
+        AlertDialog(
+            onDismissRequest = { showRestoreModeDialog = false },
+            title = { Text("Restore Backup") },
+            text = {
+                Text("Choose whether to merge the backup into your existing tasks or replace all current data.")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showRestoreModeDialog = false
+                    onImportBackup(true)
+                }) {
+                    Text("Replace All")
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { showRestoreModeDialog = false }) {
+                        Text("Cancel")
+                    }
+                    TextButton(onClick = {
+                        showRestoreModeDialog = false
+                        onImportBackup(false)
+                    }) {
+                        Text("Merge")
+                    }
+                }
+            }
+        )
+    }
+}
