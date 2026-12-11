@@ -40,6 +40,7 @@ class ReminderReceiver : BroadcastReceiver() {
                                 )
                             }
                             ReminderMode.ALARM -> {
+                                val effectiveSoundUri = task.customSoundUri ?: settings.defaultAlarmSoundUri
                                 val serviceIntent = Intent(context, AlarmForegroundService::class.java).apply {
                                     this.action = AlarmForegroundService.ACTION_START_ALARM
                                     putExtra(AlarmForegroundService.EXTRA_TASK_ID, task.id)
@@ -47,6 +48,7 @@ class ReminderReceiver : BroadcastReceiver() {
                                     putExtra(AlarmForegroundService.EXTRA_SOUND_ENABLED, task.soundEnabled)
                                     putExtra(AlarmForegroundService.EXTRA_VIBRATION_ENABLED, task.vibrationEnabled)
                                     putExtra(AlarmForegroundService.EXTRA_SNOOZE_MINUTES, settings.defaultSnoozeMinutes)
+                                    putExtra(AlarmForegroundService.EXTRA_CUSTOM_SOUND_URI, effectiveSoundUri)
                                 }
                                 ContextCompat.startForegroundService(context, serviceIntent)
                             }

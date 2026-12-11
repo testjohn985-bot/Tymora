@@ -242,6 +242,10 @@ class MainViewModel(
         viewModelScope.launch { preferences.setDefaultVibrationEnabled(enabled) }
     }
 
+    fun setDefaultAlarmSound(uri: String?, title: String) {
+        viewModelScope.launch { preferences.setDefaultAlarmSound(uri, title) }
+    }
+
     suspend fun exportBackupJson(): String = backupManager.exportJson()
 
     suspend fun importBackupJson(raw: String, replaceExisting: Boolean): Result<RestoreSummary> =

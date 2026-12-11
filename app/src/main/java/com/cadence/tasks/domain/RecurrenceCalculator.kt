@@ -64,6 +64,7 @@ object RecurrenceCalculator {
                 }
             }
             RecurrenceType.MONTHLY -> from.plusMonths(interval.toLong())
+            RecurrenceType.YEARLY -> from.plusYears(interval.toLong())
             RecurrenceType.CUSTOM -> {
                 if (daysMask != 0) {
                     advanceBySelectedWeekdays(from, interval, daysMask)
@@ -113,6 +114,7 @@ object RecurrenceCalculator {
                 if (days.isEmpty()) base else "$base on ${days.joinToString(", ") { it.getDisplayName(TextStyle.SHORT, Locale.getDefault()) }}"
             }
             RecurrenceType.MONTHLY -> if (safeInterval == 1) "Every month" else "Every $safeInterval months"
+            RecurrenceType.YEARLY -> if (safeInterval == 1) "Yearly (same date)" else "Every $safeInterval years"
             RecurrenceType.CUSTOM -> {
                 val days = selectedDays(daysMask)
                 if (days.isNotEmpty()) {

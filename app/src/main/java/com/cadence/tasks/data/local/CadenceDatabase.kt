@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,7 +18,7 @@ import kotlinx.coroutines.launch
         SubtaskEntity::class,
         CompletionHistoryEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -27,6 +28,13 @@ abstract class CadenceDatabase : RoomDatabase() {
     companion object {
         @Volatile
         private var INSTANCE: CadenceDatabase? = null
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN customSoundUri TEXT")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN customSoundTitle TEXT")
+            }
+        }
 
         fun getInstance(context: Context): CadenceDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -40,6 +48,7 @@ abstract class CadenceDatabase : RoomDatabase() {
                 CadenceDatabase::class.java,
                 "cadence_database"
             )
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

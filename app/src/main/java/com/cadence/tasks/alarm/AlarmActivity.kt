@@ -144,7 +144,7 @@ private fun AlarmScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "Task Alarm",
+                    text = "Tymora Alarm",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )

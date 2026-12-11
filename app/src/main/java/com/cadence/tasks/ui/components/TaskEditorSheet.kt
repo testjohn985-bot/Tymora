@@ -118,6 +118,8 @@ fun TaskEditorSheet(
     var reminderMode by remember { mutableStateOf(existing?.reminderMode ?: ReminderMode.NONE) }
     var soundEnabled by remember { mutableStateOf(existing?.soundEnabled ?: userSettings.defaultSoundEnabled) }
     var vibrationEnabled by remember { mutableStateOf(existing?.vibrationEnabled ?: userSettings.defaultVibrationEnabled) }
+    var customSoundUri by remember { mutableStateOf(existing?.customSoundUri) }
+    var customSoundTitle by remember { mutableStateOf(existing?.customSoundTitle) }
 
     var recurrenceType by remember { mutableStateOf(existing?.recurrenceType ?: RecurrenceType.NONE) }
     var recurrenceIntervalText by remember { mutableStateOf((existing?.recurrenceInterval ?: 1).toString()) }
@@ -300,6 +302,19 @@ fun TaskEditorSheet(
                     Text("Vibration", style = MaterialTheme.typography.bodyLarge)
                     Switch(checked = vibrationEnabled, onCheckedChange = { vibrationEnabled = it })
                 }
+
+                if (reminderMode == ReminderMode.ALARM && soundEnabled) {
+                    SoundPickerControl(
+                        label = "Alarm Sound",
+                        currentSoundTitle = customSoundTitle ?: "App default (${userSettings.defaultAlarmSoundTitle})",
+                        currentSoundUri = customSoundUri ?: userSettings.defaultAlarmSoundUri,
+                        fallbackDefaultTitle = "App default (${userSettings.defaultAlarmSoundTitle})",
+                        onSoundSelected = { uri, title ->
+                            customSoundUri = uri
+                            customSoundTitle = title
+                        }
+                    )
+                }
             }
 
             // Recurrence Section
@@ -313,6 +328,7 @@ fun TaskEditorSheet(
                     RecurrenceType.DAILY to "Daily",
                     RecurrenceType.WEEKLY to "Weekly",
                     RecurrenceType.MONTHLY to "Monthly",
+                    RecurrenceType.YEARLY to "Yearly",
                     RecurrenceType.CUSTOM to "Custom"
                 ).forEach { (type, label) ->
                     FilterChip(
@@ -350,6 +366,7 @@ fun TaskEditorSheet(
                             RecurrenceType.DAILY -> "day(s)"
                             RecurrenceType.WEEKLY -> "week(s)"
                             RecurrenceType.MONTHLY -> "month(s)"
+                            RecurrenceType.YEARLY -> "year(s) on same date"
                             RecurrenceType.CUSTOM -> if (recurrenceDaysMask != 0) "week(s) on selected days" else "day(s)"
                             RecurrenceType.NONE -> ""
                         },
@@ -555,6 +572,8 @@ fun TaskEditorSheet(
                             reminderMode = reminderMode,
                             soundEnabled = soundEnabled,
                             vibrationEnabled = vibrationEnabled,
+                            customSoundUri = customSoundUri,
+                            customSoundTitle = customSoundTitle,
                             recurrenceType = recurrenceType,
                             recurrenceInterval = interval,
                             recurrenceDaysMask = recurrenceDaysMask,

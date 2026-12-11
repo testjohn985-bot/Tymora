@@ -40,6 +40,8 @@ data class TaskEntity(
     val reminderMode: ReminderMode = ReminderMode.NONE,
     val soundEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
+    val customSoundUri: String? = null,
+    val customSoundTitle: String? = null,
     val recurrenceType: RecurrenceType = RecurrenceType.NONE,
     val recurrenceInterval: Int = 1,
     val recurrenceDaysMask: Int = 0,

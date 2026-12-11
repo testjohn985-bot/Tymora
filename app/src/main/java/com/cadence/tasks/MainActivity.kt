@@ -322,13 +322,14 @@ private fun CadenceRoot(
                         onDefaultSnoozeChange = viewModel::setDefaultSnoozeMinutes,
                         onDefaultSoundChange = viewModel::setDefaultSoundEnabled,
                         onDefaultVibrationChange = viewModel::setDefaultVibrationEnabled,
+                        onDefaultAlarmSoundChange = viewModel::setDefaultAlarmSound,
                         onRequestNotificationPermission = ::requestNotifications,
                         onRequestExactAlarmPermission = ::requestExactAlarms,
                         onSaveCategory = viewModel::saveCategory,
                         onDeleteCategory = viewModel::deleteCategory,
                         onExportBackup = {
                             val dateStamp = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
-                            exportBackupLauncher.launch("cadence-backup-$dateStamp.json")
+                            exportBackupLauncher.launch("tymora-backup-$dateStamp.json")
                         },
                         onImportBackup = { replace ->
                             pendingRestoreReplace = replace

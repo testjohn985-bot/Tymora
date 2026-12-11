@@ -1,6 +1,8 @@
 package com.cadence.tasks.ui.screens
 
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,11 +47,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.cadence.tasks.alarm.NotificationHelper
 import com.cadence.tasks.data.local.CategoryEntity
 import com.cadence.tasks.data.model.ThemeMode
 import com.cadence.tasks.data.preferences.UserSettings
 import com.cadence.tasks.ui.components.NewCategoryDialog
+import com.cadence.tasks.ui.components.SoundPickerControl
 import com.cadence.tasks.ui.viewmodel.PermissionStatus
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -63,6 +68,7 @@ fun SettingsScreen(
     onDefaultSnoozeChange: (Int) -> Unit,
     onDefaultSoundChange: (Boolean) -> Unit,
     onDefaultVibrationChange: (Boolean) -> Unit,
+    onDefaultAlarmSoundChange: (String?, String) -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onRequestExactAlarmPermission: () -> Unit,
     onSaveCategory: (String, Long, Long) -> Unit,
@@ -70,6 +76,7 @@ fun SettingsScreen(
     onExportBackup: () -> Unit,
     onImportBackup: (replaceExisting: Boolean) -> Unit
 ) {
+    val context = LocalContext.current
     var editingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
     var showNewCategory by remember { mutableStateOf(false) }
     var showRestoreModeDialog by remember { mutableStateOf(false) }
@@ -154,6 +161,27 @@ fun SettingsScreen(
                             checked = settings.defaultVibrationEnabled,
                             onCheckedChange = onDefaultVibrationChange
                         )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SoundPickerControl(
+                        label = "Personalized Default Alarm Sound",
+                        currentSoundTitle = settings.defaultAlarmSoundTitle,
+                        currentSoundUri = settings.defaultAlarmSoundUri,
+                        onSoundSelected = { uri, title ->
+                            onDefaultAlarmSoundChange(uri, title ?: "System default alarm")
+                        }
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                putExtra(Settings.EXTRA_CHANNEL_ID, NotificationHelper.CHANNEL_REMINDER_SOUND_VIB)
+                            }
+                            context.startActivity(intent)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Customize Notification Chime in Android")
                     }
                 }
             }

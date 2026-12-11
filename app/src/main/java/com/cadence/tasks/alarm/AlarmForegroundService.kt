@@ -7,6 +7,7 @@ import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -33,6 +34,7 @@ class AlarmForegroundService : Service() {
         val soundEnabled = intent?.getBooleanExtra(EXTRA_SOUND_ENABLED, true) ?: true
         val vibrationEnabled = intent?.getBooleanExtra(EXTRA_VIBRATION_ENABLED, true) ?: true
         val snoozeMinutes = intent?.getIntExtra(EXTRA_SNOOZE_MINUTES, 10) ?: 10
+        val customSoundUri = intent?.getStringExtra(EXTRA_CUSTOM_SOUND_URI)
 
         val notification = NotificationHelper.buildAlarmForegroundNotification(
             context = this,
@@ -53,7 +55,7 @@ class AlarmForegroundService : Service() {
         }
 
         acquireWakeLock()
-        if (soundEnabled) startRingtone()
+        if (soundEnabled) startRingtone(customSoundUri)
         if (vibrationEnabled) startVibration()
 
         return START_NOT_STICKY
@@ -64,33 +66,47 @@ class AlarmForegroundService : Service() {
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
-            "Cadence::AlarmWakeLock"
+            "Tymora::AlarmWakeLock"
         ).apply {
             acquire(10 * 60 * 1000L) // 10-minute safety ceiling
         }
     }
 
-    private fun startRingtone() {
+    private fun startRingtone(customSoundUri: String?) {
         stopRingtone()
-        val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val fallbackUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
-        if (alarmUri != null) {
-            runCatching {
-                mediaPlayer = MediaPlayer().apply {
-                    setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ALARM)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
-                    setDataSource(this@AlarmForegroundService, alarmUri)
-                    isLooping = true
-                    prepare()
-                    start()
-                }
+        val preferredUri = customSoundUri
+            ?.takeIf { it.isNotBlank() }
+            ?.let { runCatching { Uri.parse(it) }.getOrNull() }
+
+        val startedCustom = if (preferredUri != null) playUriLooping(preferredUri) else false
+        if (!startedCustom && fallbackUri != null) {
+            playUriLooping(fallbackUri)
+        }
+    }
+
+    private fun playUriLooping(uri: Uri): Boolean {
+        return runCatching {
+            val player = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                setDataSource(this@AlarmForegroundService, uri)
+                isLooping = true
+                prepare()
+                start()
             }
+            mediaPlayer = player
+            true
+        }.getOrElse {
+            stopRingtone()
+            false
         }
     }
 
@@ -155,6 +171,7 @@ class AlarmForegroundService : Service() {
         const val EXTRA_SOUND_ENABLED = "extra_sound_enabled"
         const val EXTRA_VIBRATION_ENABLED = "extra_vibration_enabled"
         const val EXTRA_SNOOZE_MINUTES = "extra_snooze_minutes"
+        const val EXTRA_CUSTOM_SOUND_URI = "extra_custom_sound_uri"
 
         fun stop(context: Context) {
             val stopIntent = Intent(context, AlarmForegroundService::class.java).apply {

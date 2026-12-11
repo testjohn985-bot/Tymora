@@ -228,7 +228,7 @@ object NotificationHelper {
 
         return NotificationCompat.Builder(context, CHANNEL_ALARM_RINGING)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Task Alarm: $taskTitle")
+            .setContentTitle("Tymora Alarm: $taskTitle")
             .setContentText("Tap to open or dismiss alarm")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)

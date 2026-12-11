@@ -18,7 +18,7 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 data class CadenceBackup(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
     val exportedAtMillis: Long = System.currentTimeMillis(),
     val categories: List<BackupCategory> = emptyList(),
     val tasks: List<BackupTask> = emptyList(),
@@ -49,6 +49,8 @@ data class BackupTask(
     val reminderMode: ReminderMode = ReminderMode.NONE,
     val soundEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
+    val customSoundUri: String? = null,
+    val customSoundTitle: String? = null,
     val recurrenceType: RecurrenceType = RecurrenceType.NONE,
     val recurrenceInterval: Int = 1,
     val recurrenceDaysMask: Int = 0,
@@ -77,7 +79,9 @@ data class BackupPreferences(
     val useDynamicColor: Boolean = false,
     val defaultSnoozeMinutes: Int = 10,
     val defaultSoundEnabled: Boolean = true,
-    val defaultVibrationEnabled: Boolean = true
+    val defaultVibrationEnabled: Boolean = true,
+    val defaultAlarmSoundUri: String? = null,
+    val defaultAlarmSoundTitle: String = "System default alarm"
 )
 
 data class RestoreSummary(
@@ -104,7 +108,7 @@ class BackupManager(
         val settings = preferences.getSettingsOnce()
 
         val payload = CadenceBackup(
-            schemaVersion = 1,
+            schemaVersion = 2,
             exportedAtMillis = System.currentTimeMillis(),
             categories = categories.map {
                 BackupCategory(
@@ -123,6 +127,8 @@ class BackupManager(
                     reminderMode = t.reminderMode,
                     soundEnabled = t.soundEnabled,
                     vibrationEnabled = t.vibrationEnabled,
+                    customSoundUri = t.customSoundUri,
+                    customSoundTitle = t.customSoundTitle,
                     recurrenceType = t.recurrenceType,
                     recurrenceInterval = t.recurrenceInterval,
                     recurrenceDaysMask = t.recurrenceDaysMask,
@@ -156,7 +162,9 @@ class BackupManager(
                 useDynamicColor = settings.useDynamicColor,
                 defaultSnoozeMinutes = settings.defaultSnoozeMinutes,
                 defaultSoundEnabled = settings.defaultSoundEnabled,
-                defaultVibrationEnabled = settings.defaultVibrationEnabled
+                defaultVibrationEnabled = settings.defaultVibrationEnabled,
+                defaultAlarmSoundUri = settings.defaultAlarmSoundUri,
+                defaultAlarmSoundTitle = settings.defaultAlarmSoundTitle
             )
         )
         return json.encodeToString(payload)
@@ -205,6 +213,8 @@ class BackupManager(
                         reminderMode = bt.reminderMode,
                         soundEnabled = bt.soundEnabled,
                         vibrationEnabled = bt.vibrationEnabled,
+                        customSoundUri = bt.customSoundUri,
+                        customSoundTitle = bt.customSoundTitle,
                         recurrenceType = bt.recurrenceType,
                         recurrenceInterval = bt.recurrenceInterval,
                         recurrenceDaysMask = bt.recurrenceDaysMask,
@@ -252,7 +262,9 @@ class BackupManager(
                     useDynamicColor = backup.preferences.useDynamicColor,
                     defaultSnoozeMinutes = backup.preferences.defaultSnoozeMinutes,
                     defaultSoundEnabled = backup.preferences.defaultSoundEnabled,
-                    defaultVibrationEnabled = backup.preferences.defaultVibrationEnabled
+                    defaultVibrationEnabled = backup.preferences.defaultVibrationEnabled,
+                    defaultAlarmSoundUri = backup.preferences.defaultAlarmSoundUri,
+                    defaultAlarmSoundTitle = backup.preferences.defaultAlarmSoundTitle
                 )
             )
 
