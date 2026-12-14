@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tymora — Free Offline Task Manager & Reminder App</title>
+  <meta name="description" content="Meet Tymora, a free offline-first Android task manager and reminder app with checklists, recurring schedules, calendar views, personalized alarm sounds and local backups.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#090b18">
+  <link rel="canonical" href="https://testjohn985-bot.github.io/Tymora/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Tymora — Remember. Plan. Do.">
+  <meta property="og:description" content="A thoughtful, offline-first Android planner for tasks, reminders, alarms and everyday plans.">
+  <meta property="og:url" content="https://testjohn985-bot.github.io/Tymora/">
+  <meta name="twitter:card" content="summary">
+  <style>
+    :root{color-scheme:dark;--bg:#090b18;--panel:#11152a;--panel2:#171d37;--text:#f4f5ff;--muted:#a8aec9;--purple:#9b7bff;--cyan:#6de1e8;--line:rgba(255,255,255,.1)}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 78% 0%,rgba(100,72,190,.22),transparent 38%),var(--bg);color:var(--text);font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+    a{color:inherit;text-decoration:none}.wrap{width:min(1120px,calc(100% - 40px));margin:auto}.nav{height:76px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+    .brand{display:flex;gap:11px;align-items:center;font-weight:800;font-size:1.2rem;letter-spacing:.2px}.logo{width:38px;height:38px;border-radius:13px;background:linear-gradient(135deg,#9d7bff,#5b55d9 60%,#53c9d6);display:grid;place-items:center;font-weight:900;box-shadow:0 8px 28px #6b56db55}
+    .navlinks{display:flex;gap:26px;color:var(--muted);font-size:.92rem}.navlinks a:hover{color:white}
+    .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 19px;border-radius:12px;font-weight:750;background:linear-gradient(110deg,#9b7bff,#6f75ed);color:white;box-shadow:0 10px 30px #7661e944;transition:transform .2s,filter .2s}.btn:hover{transform:translateY(-2px);filter:brightness(1.08)}.btn.secondary{background:rgba(255,255,255,.06);border:1px solid var(--line);box-shadow:none}
+    .hero{display:grid;grid-template-columns:1.08fr .92fr;gap:50px;align-items:center;padding:88px 0 76px}.eyebrow{color:var(--cyan);font-weight:750;text-transform:uppercase;letter-spacing:2px;font-size:.76rem}
+    h1{font-size:clamp(2.7rem,6vw,5rem);line-height:1.03;letter-spacing:-3px;margin:17px 0 20px}.gradient{background:linear-gradient(100deg,#c3b4ff,#78e5e8);-webkit-background-clip:text;background-clip:text;color:transparent}
+    .lead{color:var(--muted);font-size:1.13rem;max-width:590px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin:29px 0 18px}.tiny{color:#858ba9;font-size:.83rem}
+    .visual{position:relative;min-height:430px;display:grid;place-items:center}.glow{position:absolute;width:330px;height:330px;border-radius:50%;background:#7964ff33;filter:blur(65px)}
+    .phone{position:relative;width:270px;min-height:390px;border:1px solid #ffffff27;border-radius:34px;padding:19px;background:linear-gradient(155deg,#1c2342,#101429);box-shadow:0 28px 90px #0009,0 0 0 7px #ffffff08;transform:rotate(3deg)}
+    .phone-top{display:flex;justify-content:space-between;color:#b8c0e1;font-size:.75rem;margin:5px 2px 23px}.hello{font-size:1.35rem;font-weight:800}.sub{font-size:.75rem;color:#9ba4c8}.progress{height:7px;background:#303958;border-radius:9px;margin:13px 0 22px;overflow:hidden}.progress span{display:block;width:68%;height:100%;background:linear-gradient(90deg,#a78bfa,#62dce3);border-radius:9px}
+    .task{display:flex;gap:10px;align-items:center;padding:12px 10px;border:1px solid #ffffff12;background:#ffffff08;border-radius:13px;margin:9px 0;font-size:.82rem}.check{width:18px;height:18px;border-radius:6px;border:1px solid #a995ff;display:grid;place-items:center;color:#9c8aff;font-size:.7rem}.task small{display:block;color:#8992b7;font-size:.68rem}.pill{margin-left:auto;border-radius:20px;padding:3px 7px;background:#6b5acb44;color:#c6b8ff;font-size:.62rem}
+    section{padding:72px 0;border-top:1px solid var(--line)}.section-head{text-align:center;max-width:680px;margin:0 auto 36px}.section-head h2{font-size:clamp(2rem,4vw,3rem);line-height:1.12;letter-spacing:-1.2px;margin:10px 0}.section-head p{color:var(--muted)}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card{padding:23px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#151a32,#0e1224)}.ico{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:#8d78ff20;color:#c0b1ff;font-size:1.2rem}.card h3{margin:15px 0 7px}.card p{color:var(--muted);font-size:.94rem;margin:0}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:38px;align-items:center}.split h2{font-size:2.4rem;line-height:1.12;letter-spacing:-1px}.bullets{padding:0;list-style:none}.bullets li{margin:14px 0;color:var(--muted)}.bullets li:before{content:"✓";color:var(--cyan);font-weight:900;margin-right:10px}
+    .callout{border:1px solid #9b7bff55;border-radius:24px;padding:35px;background:radial-gradient(circle at 100% 0%,#765be333,transparent 45%),#12162b;text-align:center}.callout h2{font-size:2.2rem;margin:0 0 10px}.callout p{color:var(--muted);max-width:650px;margin:0 auto 23px}
+    footer{padding:28px 0;color:#8990ad;font-size:.85rem}.foot{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:22px}
+    @media(max-width:800px){.hero,.split{grid-template-columns:1fr}.hero{padding:60px 0 45px;gap:20px}.visual{min-height:390px}.grid{grid-template-columns:1fr 1fr}.navlinks{display:none}h1{letter-spacing:-2px}}
+    @media(max-width:520px){.grid{grid-template-columns:1fr}.wrap{width:min(100% - 30px,1120px)}.nav{height:66px}.hero{padding-top:48px}.phone{width:250px}.visual{min-height:380px}.section-head{text-align:left}.callout{padding:27px 20px}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context":"https://schema.org",
+    "@type":"SoftwareApplication",
+    "name":"Tymora",
+    "applicationCategory":"ProductivityApplication",
+    "operatingSystem":"Android",
+    "description":"A free offline-first Android task manager and reminder app with checklists, recurring schedules, calendar views, personalized alarm sounds and local backups.",
+    "offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},
+    "url":"https://testjohn985-bot.github.io/Tymora/"
+  }
+  </script>
+</head>
+<body>
+  <header class="wrap nav">
+    <a class="brand" href="#" aria-label="Tymora home"><span class="logo">T</span><span>Tymora</span></a>
+    <nav class="navlinks" aria-label="Main navigation"><a href="#features">Features</a><a href="#offline">Offline-first</a><a href="#about">About</a></nav>
+    <a class="btn" href="https://github.com/testjohn985-bot/Tymora/releases/latest" target="_blank" rel="noopener">Get Tymora ↗</a>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <div class="eyebrow">Your day, with a little more clarity</div>
+        <h1>Remember.<br><span class="gradient">Plan. Do.</span></h1>
+        <p class="lead">Meet Tymora — a free, offline-first Android task manager and reminder app designed to help you keep track of everyday plans, routines and important moments.</p>
+        <div class="actions"><a class="btn" href="https://github.com/testjohn985-bot/Tymora/releases/latest" target="_blank" rel="noopener">Download for Android ↗</a><a class="btn secondary" href="https://github.com/testjohn985-bot/Tymora" target="_blank" rel="noopener">Explore on GitHub</a></div>
+        <div class="tiny">Free to use · Offline-first · Your tasks stored locally on your device</div>
+      </div>
+      <div class="visual" aria-label="Illustration of a task planner app screen">
+        <div class="glow"></div>
+        <div class="phone">
+          <div class="phone-top"><span>9:41</span><span>● ● ●</span></div>
+          <div class="sub">YOUR DAILY OVERVIEW</div><div class="hello">Make today count.</div><div class="sub">A little progress goes a long way.</div>
+          <div class="progress"><span></span></div>
+          <div class="sub">UP NEXT</div>
+          <div class="task"><span class="check">✓</span><span>Review today's plan<small>Completed</small></span></div>
+          <div class="task"><span class="check"></span><span>Finish project notes<small>Reminder · 4:30 PM</small><span class="pill">Focus</span></span></div>
+          <div class="task"><span class="check"></span><span>Prepare for tomorrow<small>Task · Evening</small></span></div>
+          <div class="task"><span class="check"></span><span>Weekly review<small>Repeats every week</small></span></div>
+        </div>
+      </div>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="section-head"><div class="eyebrow">Everything in one place</div><h2>A calmer way to stay on top of things.</h2><p>From quick checklists to scheduled alarms, Tymora brings everyday planning tools together in one simple app.</p></div>
+        <div class="grid">
+          <article class="card"><div class="ico">☑</div><h3>Tasks & checklists</h3><p>Create to-dos, notes and subtasks. Organize them with priorities, categories and tags.</p></article>
+          <article class="card"><div class="ico">◷</div><h3>Reminders & alarms</h3><p>Choose task-only, notification or full-screen alarm modes for scheduled tasks.</p></article>
+          <article class="card"><div class="ico">♫</div><h3>Personal alarm sounds</h3><p>Choose an audio file from your phone or a system alarm tone for reminders.</p></article>
+          <article class="card"><div class="ico">↻</div><h3>Recurring schedules</h3><p>Set daily, weekly, monthly or custom repeating tasks and selected weekdays.</p></article>
+          <article class="card"><div class="ico">▦</div><h3>Calendar views</h3><p>See your plans in month, week and day views to understand what's coming up.</p></article>
+          <article class="card"><div class="ico">▥</div><h3>Progress dashboard</h3><p>Review completion, streaks, recent activity, category breakdowns and task history.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="offline">
+      <div class="wrap split">
+        <div><div class="eyebrow">Designed for your device</div><h2>Your planner. Your data. Your pace.</h2><p class="lead">Tymora is built with an offline-first approach, so your everyday planning doesn't depend on having an internet connection.</p></div>
+        <div class="card"><ul class="bullets"><li>Tasks are stored locally on your device.</li><li>Export and restore your data with JSON backup.</li><li>Active reminders are rescheduled after device restarts.</li><li>Use the app's core planning features offline.</li></ul></div>
+      </div>
+    </section>
+
+    <section id="about">
+      <div class="wrap">
+        <div class="callout"><div class="eyebrow">Meet Tymora</div><h2>Make room for what matters.</h2><p>Tymora is a native Android task and reminder app built with Kotlin and Jetpack Compose. Explore the source code, view project updates or get the latest available release on GitHub.</p><a class="btn" href="https://github.com/testjohn985-bot/Tymora/releases/latest" target="_blank" rel="noopener">Explore the latest release ↗</a></div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap"><div class="foot"><span>© <span id="year">2026</span> Tymora. Remember. Plan. Do.</span><span><a href="https://github.com/testjohn985-bot/Tymora">GitHub</a> · <a href="https://github.com/testjohn985-bot/Tymora/issues">Support & feedback</a></span></div></footer>
+  <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+</body>
+</html>
