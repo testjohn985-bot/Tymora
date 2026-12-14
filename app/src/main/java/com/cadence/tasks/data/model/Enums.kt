@@ -33,3 +33,13 @@ enum class ThemeMode(val label: String) {
     LIGHT("Light"),
     DARK("Dark")
 }
+
+@Serializable
+enum class EventType(val label: String) {
+    ANNIVERSARY("Anniversary"),
+    SPECIAL_OCCASION("Special Occasion"),
+    MEETING("Meeting"),
+    FAMILY("Family Event"),
+    MILESTONE("Personal Milestone"),
+    CUSTOM("Custom Event")
+}

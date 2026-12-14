@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -44,6 +45,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.cadence.tasks.data.local.VoiceRecordingEntity
+import com.cadence.tasks.data.repository.VoiceRecordingUsage
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -53,11 +56,17 @@ fun SoundPickerControl(
     currentSoundUri: String?,
     fallbackDefaultTitle: String = "System default alarm",
     onSoundSelected: (uri: String?, title: String?) -> Unit,
+    voiceRecordings: List<VoiceRecordingEntity> = emptyList(),
+    onSaveVoiceRecording: ((VoiceRecordingEntity, (VoiceRecordingEntity) -> Unit) -> Unit)? = null,
+    onRenameVoiceRecording: ((VoiceRecordingEntity, String) -> Unit)? = null,
+    onCheckVoiceUsage: (suspend (VoiceRecordingEntity) -> VoiceRecordingUsage)? = null,
+    onDeleteVoiceRecording: ((VoiceRecordingEntity) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     var isPreviewPlaying by remember { mutableStateOf(false) }
     var previewPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var showVoiceSheet by remember { mutableStateOf(false) }
 
     fun stopPreview() {
         runCatching {
@@ -152,14 +161,15 @@ fun SoundPickerControl(
                         stopPreview()
                     } else {
                         stopPreview()
+                        val fallbackUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
                         val targetUri = currentSoundUri
                             ?.takeIf { it.isNotBlank() }
                             ?.let { runCatching { Uri.parse(it) }.getOrNull() }
-                            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                            ?: fallbackUri
 
                         if (targetUri != null) {
-                            runCatching {
+                            val started = runCatching {
                                 val player = MediaPlayer().apply {
                                     setAudioAttributes(
                                         AudioAttributes.Builder()
@@ -176,6 +186,29 @@ fun SoundPickerControl(
                                 }
                                 previewPlayer = player
                                 isPreviewPlaying = true
+                                true
+                            }.getOrElse { false }
+
+                            // Fallback to default alarm if custom file is missing/corrupted
+                            if (!started && fallbackUri != null && targetUri != fallbackUri) {
+                                runCatching {
+                                    val player = MediaPlayer().apply {
+                                        setAudioAttributes(
+                                            AudioAttributes.Builder()
+                                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                                .build()
+                                        )
+                                        setDataSource(context, fallbackUri)
+                                        setOnCompletionListener {
+                                            isPreviewPlaying = false
+                                        }
+                                        prepare()
+                                        start()
+                                    }
+                                    previewPlayer = player
+                                    isPreviewPlaying = true
+                                }
                             }
                         }
                     }
@@ -192,15 +225,17 @@ fun SoundPickerControl(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            OutlinedButton(
-                onClick = {
-                    stopPreview()
-                    audioFileLauncher.launch(arrayOf("audio/*"))
+            if (onSaveVoiceRecording != null) {
+                OutlinedButton(
+                    onClick = {
+                        stopPreview()
+                        showVoiceSheet = true
+                    }
+                ) {
+                    Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (voiceRecordings.isNotEmpty()) "Voice (${voiceRecordings.size})" else "Record Voice")
                 }
-            ) {
-                Icon(Icons.Rounded.AudioFile, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Pick Audio File")
             }
 
             OutlinedButton(
@@ -226,6 +261,17 @@ fun SoundPickerControl(
                 Text("System Tones")
             }
 
+            OutlinedButton(
+                onClick = {
+                    stopPreview()
+                    audioFileLauncher.launch(arrayOf("audio/*"))
+                }
+            ) {
+                Icon(Icons.Rounded.AudioFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Audio File")
+            }
+
             if (!currentSoundUri.isNullOrBlank()) {
                 TextButton(
                     onClick = {
@@ -237,6 +283,24 @@ fun SoundPickerControl(
                 }
             }
         }
+    }
+
+    if (showVoiceSheet && onSaveVoiceRecording != null) {
+        VoiceRecorderSheet(
+            savedRecordings = voiceRecordings,
+            selectedSoundUri = currentSoundUri,
+            onDismiss = { showVoiceSheet = false },
+            onSelectRecording = { rec ->
+                onSoundSelected(rec.uriString(), rec.title)
+                showVoiceSheet = false
+            },
+            onSaveNewRecording = onSaveVoiceRecording,
+            onRenameRecording = { rec, title -> onRenameVoiceRecording?.invoke(rec, title) },
+            onCheckUsage = { rec ->
+                onCheckVoiceUsage?.invoke(rec) ?: VoiceRecordingUsage(0, emptyList())
+            },
+            onDeleteRecording = { rec -> onDeleteVoiceRecording?.invoke(rec) }
+        )
     }
 }
 

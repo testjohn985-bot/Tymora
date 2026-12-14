@@ -165,7 +165,12 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val channelId = channelIdFor(task.soundEnabled, task.vibrationEnabled)
+        val hasCustomSound = !task.customSoundUri.isNullOrBlank()
+        val channelId = if (hasCustomSound && task.soundEnabled) {
+            channelIdFor(soundEnabled = false, vibrationEnabled = task.vibrationEnabled)
+        } else {
+            channelIdFor(task.soundEnabled, task.vibrationEnabled)
+        }
         val bodyText = task.notes.ifBlank { "Priority: ${task.priority.label}" }
 
         val notification = NotificationCompat.Builder(context, channelId)
@@ -189,12 +194,14 @@ object NotificationHelper {
         context: Context,
         taskId: Long,
         taskTitle: String,
-        snoozeMinutes: Int
+        snoozeMinutes: Int,
+        isOccasion: Boolean = false
     ): Notification {
         val fullScreenIntent = Intent(context, AlarmActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION
             putExtra(AlarmActivity.EXTRA_TASK_ID, taskId)
             putExtra(AlarmActivity.EXTRA_TASK_TITLE, taskTitle)
+            putExtra(AlarmActivity.EXTRA_IS_OCCASION, isOccasion)
         }
         val fullScreenPendingIntent = PendingIntent.getActivity(
             context,
@@ -214,21 +221,9 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val snoozeIntent = Intent(context, ReminderReceiver::class.java).apply {
-            action = ReminderReceiver.ACTION_SNOOZE_TASK
-            putExtra(ReminderReceiver.EXTRA_TASK_ID, taskId)
-            putExtra(ReminderReceiver.EXTRA_SNOOZE_MINUTES, snoozeMinutes)
-        }
-        val snoozePendingIntent = PendingIntent.getBroadcast(
-            context,
-            (taskId * 100 + 3).toInt(),
-            snoozeIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        return NotificationCompat.Builder(context, CHANNEL_ALARM_RINGING)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ALARM_RINGING)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Tymora Alarm: $taskTitle")
+            .setContentTitle(if (isOccasion) "Tymora Occasion: $taskTitle" else "Tymora Alarm: $taskTitle")
             .setContentText("Tap to open or dismiss alarm")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -238,8 +233,170 @@ object NotificationHelper {
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .setContentIntent(fullScreenPendingIntent)
             .addAction(0, "Dismiss", dismissPendingIntent)
-            .addAction(0, "Snooze ${snoozeMinutes}m", snoozePendingIntent)
+
+        if (!isOccasion) {
+            val snoozeIntent = Intent(context, ReminderReceiver::class.java).apply {
+                action = ReminderReceiver.ACTION_SNOOZE_TASK
+                putExtra(ReminderReceiver.EXTRA_TASK_ID, taskId)
+                putExtra(ReminderReceiver.EXTRA_SNOOZE_MINUTES, snoozeMinutes)
+            }
+            val snoozePendingIntent = PendingIntent.getBroadcast(
+                context,
+                (taskId * 100 + 3).toInt(),
+                snoozeIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, "Snooze ${snoozeMinutes}m", snoozePendingIntent)
+        }
+
+        return builder.build()
+    }
+
+    fun buildVoicePlaybackNotification(
+        context: Context,
+        taskId: Long,
+        title: String
+    ): Notification {
+        val stopIntent = Intent(context, AlarmForegroundService::class.java).apply {
+            action = AlarmForegroundService.ACTION_STOP_ALARM
+        }
+        val stopPendingIntent = PendingIntent.getService(
+            context,
+            (taskId * 100 + 4).toInt(),
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        return NotificationCompat.Builder(context, CHANNEL_REMINDER_SILENT)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Playing Voice Reminder")
+            .setContentText(title)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(true)
+            .addAction(0, "Stop", stopPendingIntent)
             .build()
+    }
+
+    fun showBirthdayNotification(
+        context: Context,
+        person: com.cadence.tasks.data.local.PersonEntity,
+        isAdvance: Boolean,
+        daysRemaining: Long
+    ) {
+        if (!hasNotificationPermission(context)) return
+
+        val notifId = birthdayNotificationId(person.id, isAdvance)
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentPendingIntent = PendingIntent.getActivity(
+            context,
+            (person.id * 10 + 7).toInt(),
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val channelId = if (!person.customSoundUri.isNullOrBlank()) {
+            CHANNEL_REMINDER_VIB_ONLY
+        } else {
+            CHANNEL_REMINDER_SOUND_VIB
+        }
+        val title = if (isAdvance) {
+            "🎂 Upcoming Birthday: ${person.name}"
+        } else {
+            "🎉 Today is ${person.name}'s Birthday!"
+        }
+
+        val ageInfo = if (person.birthYear != null && person.birthMonth != null && person.birthDay != null) {
+            val nextDate = com.cadence.tasks.domain.OccasionCalculator.nextBirthdayDate(person.birthMonth, person.birthDay)
+            val turningAge = com.cadence.tasks.domain.OccasionCalculator.turningAge(person.birthYear, nextDate)
+            if (turningAge != null) "Turning $turningAge · " else ""
+        } else ""
+
+        val subtitle = if (isAdvance) {
+            "${ageInfo}${person.relationship} · In $daysRemaining days"
+        } else {
+            "${ageInfo}${person.relationship}"
+        }
+
+        val fullBody = buildString {
+            append(subtitle)
+            if (person.giftIdeas.isNotBlank()) {
+                append("\n🎁 Gift ideas: ${person.giftIdeas}")
+            }
+            if (person.notes.isNotBlank()) {
+                append("\n📝 ${person.notes}")
+            }
+        }
+
+        val notification = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(subtitle)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(fullBody))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_EVENT)
+            .setAutoCancel(true)
+            .setContentIntent(contentPendingIntent)
+            .build()
+
+        NotificationManagerCompat.from(context).notify(notifId, notification)
+    }
+
+    fun showEventNotification(
+        context: Context,
+        event: com.cadence.tasks.data.local.EventEntity,
+        personName: String?,
+        isAdvance: Boolean,
+        daysRemaining: Long
+    ) {
+        if (!hasNotificationPermission(context)) return
+
+        val notifId = eventNotificationId(event.id, isAdvance)
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentPendingIntent = PendingIntent.getActivity(
+            context,
+            (event.id * 10 + 8).toInt(),
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val channelId = if (!event.customSoundUri.isNullOrBlank() && event.soundEnabled) {
+            channelIdFor(soundEnabled = false, vibrationEnabled = event.vibrationEnabled)
+        } else {
+            channelIdFor(event.soundEnabled, event.vibrationEnabled)
+        }
+        val title = if (isAdvance) {
+            "📅 Upcoming: ${event.title} (in $daysRemaining days)"
+        } else {
+            "✨ Today: ${event.title}"
+        }
+
+        val subtitle = buildString {
+            append(event.eventType.label)
+            if (!personName.isNullOrBlank()) {
+                append(" · With $personName")
+            }
+        }
+
+        val body = if (event.description.isNotBlank()) {
+            "$subtitle\n${event.description}"
+        } else subtitle
+
+        val notification = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(subtitle)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_EVENT)
+            .setAutoCancel(true)
+            .setContentIntent(contentPendingIntent)
+            .build()
+
+        NotificationManagerCompat.from(context).notify(notifId, notification)
     }
 
     fun cancelTaskNotification(context: Context, taskId: Long) {
@@ -247,6 +404,18 @@ object NotificationHelper {
         NotificationManagerCompat.from(context).cancel(alarmNotificationId(taskId))
     }
 
+    fun cancelBirthdayNotification(context: Context, personId: Long) {
+        NotificationManagerCompat.from(context).cancel(birthdayNotificationId(personId, false))
+        NotificationManagerCompat.from(context).cancel(birthdayNotificationId(personId, true))
+    }
+
+    fun cancelEventNotification(context: Context, eventId: Long) {
+        NotificationManagerCompat.from(context).cancel(eventNotificationId(eventId, false))
+        NotificationManagerCompat.from(context).cancel(eventNotificationId(eventId, true))
+    }
+
     fun reminderNotificationId(taskId: Long): Int = (10_000 + taskId).toInt()
     fun alarmNotificationId(taskId: Long): Int = (50_000 + taskId).toInt()
+    fun birthdayNotificationId(personId: Long, isAdvance: Boolean): Int = if (isAdvance) (75_000 + personId).toInt() else (70_000 + personId).toInt()
+    fun eventNotificationId(eventId: Long, isAdvance: Boolean): Int = if (isAdvance) (85_000 + eventId).toInt() else (80_000 + eventId).toInt()
 }

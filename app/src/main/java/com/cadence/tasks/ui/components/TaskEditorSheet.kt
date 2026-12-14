@@ -72,10 +72,12 @@ import com.cadence.tasks.data.local.CategoryEntity
 import com.cadence.tasks.data.local.SubtaskEntity
 import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.local.TaskWithDetails
+import com.cadence.tasks.data.local.VoiceRecordingEntity
 import com.cadence.tasks.data.model.Priority
 import com.cadence.tasks.data.model.RecurrenceType
 import com.cadence.tasks.data.model.ReminderMode
 import com.cadence.tasks.data.preferences.UserSettings
+import com.cadence.tasks.data.repository.VoiceRecordingUsage
 import com.cadence.tasks.domain.RecurrenceCalculator
 import java.time.DayOfWeek
 import java.time.Instant
@@ -95,6 +97,11 @@ fun TaskEditorSheet(
     initialDate: LocalDate? = null,
     categories: List<CategoryEntity>,
     userSettings: UserSettings,
+    voiceRecordings: List<VoiceRecordingEntity> = emptyList(),
+    onSaveVoiceRecording: ((VoiceRecordingEntity, (VoiceRecordingEntity) -> Unit) -> Unit)? = null,
+    onRenameVoiceRecording: ((VoiceRecordingEntity, String) -> Unit)? = null,
+    onCheckVoiceUsage: (suspend (VoiceRecordingEntity) -> VoiceRecordingUsage)? = null,
+    onDeleteVoiceRecording: ((VoiceRecordingEntity) -> Unit)? = null,
     onDismiss: () -> Unit,
     onSave: (TaskEntity, List<SubtaskEntity>) -> Unit,
     onDelete: ((Long) -> Unit)? = null,
@@ -303,16 +310,26 @@ fun TaskEditorSheet(
                     Switch(checked = vibrationEnabled, onCheckedChange = { vibrationEnabled = it })
                 }
 
-                if (reminderMode == ReminderMode.ALARM && soundEnabled) {
+                if (soundEnabled) {
+                    val defaultTitle = if (reminderMode == ReminderMode.ALARM) {
+                        "App default (${userSettings.defaultAlarmSoundTitle})"
+                    } else {
+                        "Default notification sound"
+                    }
                     SoundPickerControl(
-                        label = "Alarm Sound",
-                        currentSoundTitle = customSoundTitle ?: "App default (${userSettings.defaultAlarmSoundTitle})",
-                        currentSoundUri = customSoundUri ?: userSettings.defaultAlarmSoundUri,
-                        fallbackDefaultTitle = "App default (${userSettings.defaultAlarmSoundTitle})",
-                        onSoundSelected = { uri, title ->
+                        label = if (reminderMode == ReminderMode.ALARM) "Alarm Sound / Voice Note" else "Reminder Sound / Voice Note",
+                        currentSoundTitle = customSoundTitle ?: defaultTitle,
+                        currentSoundUri = customSoundUri ?: if (reminderMode == ReminderMode.ALARM) userSettings.defaultAlarmSoundUri else null,
+                        fallbackDefaultTitle = defaultTitle,
+                        onSoundSelected = { uri, selectedTitle ->
                             customSoundUri = uri
-                            customSoundTitle = title
-                        }
+                            customSoundTitle = selectedTitle
+                        },
+                        voiceRecordings = voiceRecordings,
+                        onSaveVoiceRecording = onSaveVoiceRecording,
+                        onRenameVoiceRecording = onRenameVoiceRecording,
+                        onCheckVoiceUsage = onCheckVoiceUsage,
+                        onDeleteVoiceRecording = onDeleteVoiceRecording
                     )
                 }
             }

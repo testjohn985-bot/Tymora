@@ -3,8 +3,11 @@ package com.cadence.tasks.data.backup
 import com.cadence.tasks.data.local.CadenceDao
 import com.cadence.tasks.data.local.CategoryEntity
 import com.cadence.tasks.data.local.CompletionHistoryEntity
+import com.cadence.tasks.data.local.EventEntity
+import com.cadence.tasks.data.local.PersonEntity
 import com.cadence.tasks.data.local.SubtaskEntity
 import com.cadence.tasks.data.local.TaskEntity
+import com.cadence.tasks.data.model.EventType
 import com.cadence.tasks.data.model.Priority
 import com.cadence.tasks.data.model.RecurrenceType
 import com.cadence.tasks.data.model.ReminderMode
@@ -18,11 +21,13 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 data class CadenceBackup(
-    val schemaVersion: Int = 2,
+    val schemaVersion: Int = 3,
     val exportedAtMillis: Long = System.currentTimeMillis(),
     val categories: List<BackupCategory> = emptyList(),
     val tasks: List<BackupTask> = emptyList(),
     val history: List<BackupHistory> = emptyList(),
+    val people: List<BackupPerson> = emptyList(),
+    val events: List<BackupEvent> = emptyList(),
     val preferences: BackupPreferences = BackupPreferences()
 )
 
@@ -74,6 +79,45 @@ data class BackupHistory(
 )
 
 @Serializable
+data class BackupPerson(
+    val id: Long = 0,
+    val name: String,
+    val relationship: String = "Friend",
+    val birthMonth: Int? = null,
+    val birthDay: Int? = null,
+    val birthYear: Int? = null,
+    val profilePictureUri: String? = null,
+    val notes: String = "",
+    val giftIdeas: String = "",
+    val advanceReminderDays: Int = 0,
+    val reminderTimeHour: Int = 9,
+    val reminderTimeMinute: Int = 0,
+    val reminderMode: ReminderMode = ReminderMode.NOTIFICATION,
+    val customSoundUri: String? = null,
+    val customSoundTitle: String? = null,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+data class BackupEvent(
+    val id: Long = 0,
+    val title: String,
+    val eventType: EventType = EventType.SPECIAL_OCCASION,
+    val personId: Long? = null,
+    val eventDateMillis: Long,
+    val hasTime: Boolean = false,
+    val description: String = "",
+    val recurrenceType: RecurrenceType = RecurrenceType.NONE,
+    val reminderMode: ReminderMode = ReminderMode.NOTIFICATION,
+    val advanceReminderDays: Int = 0,
+    val soundEnabled: Boolean = true,
+    val vibrationEnabled: Boolean = true,
+    val customSoundUri: String? = null,
+    val customSoundTitle: String? = null,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
 data class BackupPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val useDynamicColor: Boolean = false,
@@ -87,7 +131,9 @@ data class BackupPreferences(
 data class RestoreSummary(
     val categoriesRestored: Int,
     val tasksRestored: Int,
-    val historyRestored: Int
+    val historyRestored: Int,
+    val peopleRestored: Int = 0,
+    val eventsRestored: Int = 0
 )
 
 class BackupManager(
@@ -105,10 +151,12 @@ class BackupManager(
         val categories = dao.getAllCategoriesOnce()
         val tasks = dao.getAllTasksWithDetailsOnce()
         val history = dao.getAllCompletionHistoryOnce()
+        val people = dao.getAllPeopleOnce()
+        val events = dao.getAllEventsOnce()
         val settings = preferences.getSettingsOnce()
 
         val payload = CadenceBackup(
-            schemaVersion = 2,
+            schemaVersion = 3,
             exportedAtMillis = System.currentTimeMillis(),
             categories = categories.map {
                 BackupCategory(
@@ -157,6 +205,45 @@ class BackupManager(
                     completedAtMillis = it.completedAtMillis
                 )
             },
+            people = people.map {
+                BackupPerson(
+                    id = it.id,
+                    name = it.name,
+                    relationship = it.relationship,
+                    birthMonth = it.birthMonth,
+                    birthDay = it.birthDay,
+                    birthYear = it.birthYear,
+                    profilePictureUri = it.profilePictureUri,
+                    notes = it.notes,
+                    giftIdeas = it.giftIdeas,
+                    advanceReminderDays = it.advanceReminderDays,
+                    reminderTimeHour = it.reminderTimeHour,
+                    reminderTimeMinute = it.reminderTimeMinute,
+                    reminderMode = it.reminderMode,
+                    customSoundUri = it.customSoundUri,
+                    customSoundTitle = it.customSoundTitle,
+                    createdAtMillis = it.createdAtMillis
+                )
+            },
+            events = events.map {
+                BackupEvent(
+                    id = it.id,
+                    title = it.title,
+                    eventType = it.eventType,
+                    personId = it.personId,
+                    eventDateMillis = it.eventDateMillis,
+                    hasTime = it.hasTime,
+                    description = it.description,
+                    recurrenceType = it.recurrenceType,
+                    reminderMode = it.reminderMode,
+                    advanceReminderDays = it.advanceReminderDays,
+                    soundEnabled = it.soundEnabled,
+                    vibrationEnabled = it.vibrationEnabled,
+                    customSoundUri = it.customSoundUri,
+                    customSoundTitle = it.customSoundTitle,
+                    createdAtMillis = it.createdAtMillis
+                )
+            },
             preferences = BackupPreferences(
                 themeMode = settings.themeMode,
                 useDynamicColor = settings.useDynamicColor,
@@ -177,9 +264,16 @@ class BackupManager(
             if (replaceExisting) {
                 val existingTasks = dao.getAllTasksWithDetailsOnce()
                 existingTasks.forEach { repository.alarmScheduler.cancelTask(it.task.id) }
+                val existingPeople = dao.getAllPeopleOnce()
+                existingPeople.forEach { repository.alarmScheduler.cancelPersonBirthday(it.id) }
+                val existingEvents = dao.getAllEventsOnce()
+                existingEvents.forEach { repository.alarmScheduler.cancelEvent(it.id) }
+
                 dao.deleteAllTasks()
                 dao.deleteAllCategories()
                 dao.clearCompletionHistory()
+                dao.deleteAllEvents()
+                dao.deleteAllPeople()
             }
 
             val existingCategories = dao.getAllCategoriesOnce()
@@ -201,6 +295,54 @@ class BackupManager(
                     )
                 }
                 categoryIdMap[cat.id] = newId
+            }
+
+            val personIdMap = mutableMapOf<Long, Long>()
+            backup.people.forEach { bp ->
+                val newPersonId = dao.insertPerson(
+                    PersonEntity(
+                        name = bp.name,
+                        relationship = bp.relationship,
+                        birthMonth = bp.birthMonth,
+                        birthDay = bp.birthDay,
+                        birthYear = bp.birthYear,
+                        profilePictureUri = bp.profilePictureUri,
+                        notes = bp.notes,
+                        giftIdeas = bp.giftIdeas,
+                        advanceReminderDays = bp.advanceReminderDays,
+                        reminderTimeHour = bp.reminderTimeHour,
+                        reminderTimeMinute = bp.reminderTimeMinute,
+                        reminderMode = bp.reminderMode,
+                        customSoundUri = bp.customSoundUri,
+                        customSoundTitle = bp.customSoundTitle,
+                        createdAtMillis = bp.createdAtMillis
+                    )
+                )
+                if (bp.id != 0L) {
+                    personIdMap[bp.id] = newPersonId
+                }
+            }
+
+            backup.events.forEach { be ->
+                val mappedPersonId = be.personId?.let { personIdMap[it] }
+                dao.insertEvent(
+                    EventEntity(
+                        title = be.title,
+                        eventType = be.eventType,
+                        personId = mappedPersonId,
+                        eventDateMillis = be.eventDateMillis,
+                        hasTime = be.hasTime,
+                        description = be.description,
+                        recurrenceType = be.recurrenceType,
+                        reminderMode = be.reminderMode,
+                        advanceReminderDays = be.advanceReminderDays,
+                        soundEnabled = be.soundEnabled,
+                        vibrationEnabled = be.vibrationEnabled,
+                        customSoundUri = be.customSoundUri,
+                        customSoundTitle = be.customSoundTitle,
+                        createdAtMillis = be.createdAtMillis
+                    )
+                )
             }
 
             backup.tasks.forEach { bt ->
@@ -273,7 +415,9 @@ class BackupManager(
             RestoreSummary(
                 categoriesRestored = backup.categories.size,
                 tasksRestored = backup.tasks.size,
-                historyRestored = backup.history.size
+                historyRestored = backup.history.size,
+                peopleRestored = backup.people.size,
+                eventsRestored = backup.events.size
             )
         }
     }

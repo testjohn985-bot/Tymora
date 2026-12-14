@@ -1,6 +1,7 @@
 package com.cadence.tasks.data.local
 
 import androidx.room.TypeConverter
+import com.cadence.tasks.data.model.EventType
 import com.cadence.tasks.data.model.Priority
 import com.cadence.tasks.data.model.RecurrenceType
 import com.cadence.tasks.data.model.ReminderMode
@@ -26,4 +27,11 @@ class Converters {
     @TypeConverter
     fun toPriority(value: String): Priority =
         runCatching { Priority.valueOf(value) }.getOrDefault(Priority.MEDIUM)
+
+    @TypeConverter
+    fun fromEventType(value: EventType): String = value.name
+
+    @TypeConverter
+    fun toEventType(value: String): EventType =
+        runCatching { EventType.valueOf(value) }.getOrDefault(EventType.SPECIAL_OCCASION)
 }

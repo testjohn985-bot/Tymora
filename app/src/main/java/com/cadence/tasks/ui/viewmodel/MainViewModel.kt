@@ -10,14 +10,19 @@ import com.cadence.tasks.alarm.NotificationHelper
 import com.cadence.tasks.data.backup.RestoreSummary
 import com.cadence.tasks.data.local.CategoryEntity
 import com.cadence.tasks.data.local.CompletionHistoryEntity
+import com.cadence.tasks.data.local.EventEntity
+import com.cadence.tasks.data.local.EventWithPerson
+import com.cadence.tasks.data.local.PersonEntity
 import com.cadence.tasks.data.local.SubtaskEntity
 import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.local.TaskWithDetails
+import com.cadence.tasks.data.local.VoiceRecordingEntity
 import com.cadence.tasks.data.model.Priority
 import com.cadence.tasks.data.model.RecurrenceType
 import com.cadence.tasks.data.model.ReminderMode
 import com.cadence.tasks.data.model.ThemeMode
 import com.cadence.tasks.data.preferences.UserSettings
+import com.cadence.tasks.data.repository.VoiceRecordingUsage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -67,6 +72,15 @@ class MainViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val history: StateFlow<List<CompletionHistoryEntity>> = repository.historyFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allPeople: StateFlow<List<PersonEntity>> = repository.peopleFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allEvents: StateFlow<List<EventWithPerson>> = repository.eventsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val voiceRecordings: StateFlow<List<VoiceRecordingEntity>> = repository.voiceRecordingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val settings: StateFlow<UserSettings> = preferences.settingsFlow
@@ -220,6 +234,66 @@ class MainViewModel(
 
     fun clearHistory() {
         viewModelScope.launch { repository.clearHistory() }
+    }
+
+    fun savePerson(person: PersonEntity, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.savePerson(person)
+            onDone()
+        }
+    }
+
+    fun deletePerson(personId: Long) {
+        viewModelScope.launch { repository.deletePerson(personId) }
+    }
+
+    fun saveEvent(event: EventEntity, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.saveEvent(event)
+            onDone()
+        }
+    }
+
+    fun deleteEvent(eventId: Long) {
+        viewModelScope.launch { repository.deleteEvent(eventId) }
+    }
+
+    fun saveVoiceRecording(recording: VoiceRecordingEntity, onDone: (VoiceRecordingEntity) -> Unit = {}) {
+        viewModelScope.launch {
+            val id = repository.saveVoiceRecording(recording)
+            onDone(recording.copy(id = id))
+        }
+    }
+
+    fun renameVoiceRecording(recording: VoiceRecordingEntity, newTitle: String) {
+        viewModelScope.launch {
+            repository.renameVoiceRecording(recording, newTitle)
+            val currentSettings = preferences.getSettingsOnce()
+            if (currentSettings.defaultAlarmSoundUri == recording.uriString()) {
+                preferences.setDefaultAlarmSound(currentSettings.defaultAlarmSoundUri, newTitle.trim())
+            }
+        }
+    }
+
+    suspend fun getVoiceRecordingUsage(recording: VoiceRecordingEntity): VoiceRecordingUsage {
+        val base = repository.getVoiceRecordingUsage(recording)
+        val currentSettings = preferences.getSettingsOnce()
+        return if (currentSettings.defaultAlarmSoundUri == recording.uriString()) {
+            VoiceRecordingUsage(
+                count = base.count + 1,
+                titles = listOf("App Default Alarm Sound") + base.titles
+            )
+        } else base
+    }
+
+    fun deleteVoiceRecording(recording: VoiceRecordingEntity) {
+        viewModelScope.launch {
+            val currentSettings = preferences.getSettingsOnce()
+            if (currentSettings.defaultAlarmSoundUri == recording.uriString()) {
+                preferences.setDefaultAlarmSound(null, "System default alarm")
+            }
+            repository.deleteVoiceRecording(recording)
+        }
     }
 
     fun setThemeMode(mode: ThemeMode) {

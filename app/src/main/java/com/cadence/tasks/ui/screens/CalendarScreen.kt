@@ -64,12 +64,16 @@ enum class CalendarViewMode(val label: String) {
 @Composable
 fun CalendarScreen(
     tasks: List<TaskWithDetails>,
+    people: List<com.cadence.tasks.data.local.PersonEntity> = emptyList(),
+    events: List<com.cadence.tasks.data.local.EventWithPerson> = emptyList(),
     onToggleComplete: (Long) -> Unit,
     onReopenTask: (Long) -> Unit,
     onTaskClick: (TaskWithDetails) -> Unit,
     onToggleSubtask: (SubtaskEntity) -> Unit,
     onSnoozeClick: (TaskWithDetails) -> Unit,
-    onAddTaskForDate: (LocalDate) -> Unit
+    onAddTaskForDate: (LocalDate) -> Unit,
+    onPersonClick: (com.cadence.tasks.data.local.PersonEntity) -> Unit = {},
+    onEventClick: (com.cadence.tasks.data.local.EventWithPerson) -> Unit = {}
 ) {
     val zone = ZoneId.systemDefault()
     var viewMode by remember { mutableStateOf(CalendarViewMode.MONTH) }
@@ -86,6 +90,21 @@ fun CalendarScreen(
 
     val dayTasks = remember(tasksByDate, selectedDate) {
         (tasksByDate[selectedDate] ?: emptyList()).sortedBy { it.task.dueAtMillis ?: Long.MAX_VALUE }
+    }
+
+    val dayBirthdays = remember(people, selectedDate) {
+        people.filter { person ->
+            person.hasBirthday && person.birthMonth == selectedDate.monthValue && person.birthDay == selectedDate.dayOfMonth
+        }
+    }
+
+    val dayEvents = remember(events, selectedDate, zone) {
+        events.filter { item ->
+            val eventInstant = Instant.ofEpochMilli(item.event.eventDateMillis)
+            val origDate = eventInstant.atZone(zone).toLocalDate()
+            val nextDate = com.cadence.tasks.domain.OccasionCalculator.nextEventDate(origDate, item.event.recurrenceType, selectedDate)
+            nextDate == selectedDate
+        }
     }
 
     Column(
@@ -196,7 +215,9 @@ fun CalendarScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        if (dayTasks.isEmpty()) {
+        val hasAnyItems = dayTasks.isNotEmpty() || dayBirthdays.isNotEmpty() || dayEvents.isNotEmpty()
+
+        if (!hasAnyItems) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -204,7 +225,7 @@ fun CalendarScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "No scheduled tasks for this day",
+                    text = "No scheduled tasks or events for this day",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -215,6 +236,77 @@ fun CalendarScreen(
                 contentPadding = PaddingValues(bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Birthdays on this date
+                items(dayBirthdays, key = { "bday_${it.id}" }) { person ->
+                    androidx.compose.material3.Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onPersonClick(person) },
+                        colors = androidx.compose.material3.CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                        ),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("🎂", style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${person.name}'s Birthday!",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "${person.relationship}${if (person.birthYear != null) " · Turning ${selectedDate.year - person.birthYear}" else ""}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Important Events on this date
+                items(dayEvents, key = { "event_${it.event.id}" }) { item ->
+                    androidx.compose.material3.Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onEventClick(item) },
+                        colors = androidx.compose.material3.CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                        ),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("✨", style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.event.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "${item.event.eventType.label}${if (item.person != null) " · With ${item.person.name}" else ""}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Day tasks
                 items(dayTasks, key = { it.task.id }) { item ->
                     TaskCard(
                         item = item,

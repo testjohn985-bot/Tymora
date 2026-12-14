@@ -16,9 +16,12 @@ import kotlinx.coroutines.launch
         CategoryEntity::class,
         TaskEntity::class,
         SubtaskEntity::class,
-        CompletionHistoryEntity::class
+        CompletionHistoryEntity::class,
+        PersonEntity::class,
+        EventEntity::class,
+        VoiceRecordingEntity::class
     ],
-    version = 2,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -36,6 +39,70 @@ abstract class CadenceDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS people (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL,
+                        relationship TEXT NOT NULL,
+                        birthMonth INTEGER,
+                        birthDay INTEGER,
+                        birthYear INTEGER,
+                        profilePictureUri TEXT,
+                        notes TEXT NOT NULL,
+                        giftIdeas TEXT NOT NULL,
+                        advanceReminderDays INTEGER NOT NULL,
+                        reminderTimeHour INTEGER NOT NULL,
+                        reminderTimeMinute INTEGER NOT NULL,
+                        reminderMode TEXT NOT NULL,
+                        customSoundUri TEXT,
+                        customSoundTitle TEXT,
+                        createdAtMillis INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_people_name ON people(name)")
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS events (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        title TEXT NOT NULL,
+                        eventType TEXT NOT NULL,
+                        personId INTEGER,
+                        eventDateMillis INTEGER NOT NULL,
+                        hasTime INTEGER NOT NULL,
+                        description TEXT NOT NULL,
+                        recurrenceType TEXT NOT NULL,
+                        reminderMode TEXT NOT NULL,
+                        advanceReminderDays INTEGER NOT NULL,
+                        soundEnabled INTEGER NOT NULL,
+                        vibrationEnabled INTEGER NOT NULL,
+                        customSoundUri TEXT,
+                        customSoundTitle TEXT,
+                        createdAtMillis INTEGER NOT NULL,
+                        FOREIGN KEY(personId) REFERENCES people(id) ON DELETE SET_NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_events_eventDateMillis ON events(eventDateMillis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_events_personId ON events(personId)")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS voice_recordings (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        title TEXT NOT NULL,
+                        filePath TEXT NOT NULL,
+                        durationMillis INTEGER NOT NULL,
+                        createdAtMillis INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_voice_recordings_createdAtMillis ON voice_recordings(createdAtMillis)")
+            }
+        }
+
         fun getInstance(context: Context): CadenceDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: buildDatabase(context).also { INSTANCE = it }
@@ -48,7 +115,7 @@ abstract class CadenceDatabase : RoomDatabase() {
                 CadenceDatabase::class.java,
                 "cadence_database"
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

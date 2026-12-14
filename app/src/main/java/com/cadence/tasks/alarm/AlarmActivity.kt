@@ -71,12 +71,14 @@ class AlarmActivity : ComponentActivity() {
 
         val taskId = intent.getLongExtra(EXTRA_TASK_ID, -1L)
         val taskTitle = intent.getStringExtra(EXTRA_TASK_TITLE) ?: "Scheduled Task"
+        val isOccasion = intent.getBooleanExtra(EXTRA_IS_OCCASION, false)
         val app = application as CadenceApplication
 
         setContent {
             CadenceTheme {
                 AlarmScreen(
                     taskTitle = taskTitle,
+                    isOccasion = isOccasion,
                     onDismiss = {
                         AlarmForegroundService.stop(this)
                         if (taskId > 0) NotificationHelper.cancelTaskNotification(this, taskId)
@@ -84,7 +86,7 @@ class AlarmActivity : ComponentActivity() {
                     },
                     onComplete = {
                         AlarmForegroundService.stop(this)
-                        if (taskId > 0) {
+                        if (taskId > 0 && !isOccasion) {
                             NotificationHelper.cancelTaskNotification(this, taskId)
                             CoroutineScope(Dispatchers.IO).launch {
                                 app.container.repository.completeTask(taskId)
@@ -94,7 +96,7 @@ class AlarmActivity : ComponentActivity() {
                     },
                     onSnooze = { minutes ->
                         AlarmForegroundService.stop(this)
-                        if (taskId > 0) {
+                        if (taskId > 0 && !isOccasion) {
                             NotificationHelper.cancelTaskNotification(this, taskId)
                             CoroutineScope(Dispatchers.IO).launch {
                                 app.container.repository.snoozeTask(taskId, minutes)
@@ -110,6 +112,7 @@ class AlarmActivity : ComponentActivity() {
     companion object {
         const val EXTRA_TASK_ID = "extra_task_id"
         const val EXTRA_TASK_TITLE = "extra_task_title"
+        const val EXTRA_IS_OCCASION = "extra_is_occasion"
     }
 }
 
@@ -117,6 +120,7 @@ class AlarmActivity : ComponentActivity() {
 @Composable
 private fun AlarmScreen(
     taskTitle: String,
+    isOccasion: Boolean,
     onDismiss: () -> Unit,
     onComplete: () -> Unit,
     onSnooze: (Int) -> Unit
@@ -144,7 +148,7 @@ private fun AlarmScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "Tymora Alarm",
+                    text = if (isOccasion) "Tymora Occasion Alarm" else "Tymora Alarm",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -158,35 +162,39 @@ private fun AlarmScreen(
                 )
             }
 
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "Snooze",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            if (!isOccasion) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    listOf(5, 10, 15, 30).forEach { mins ->
-                        FilledTonalButton(onClick = { onSnooze(mins) }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Snooze,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.size(6.dp))
-                            Text("${mins}m")
+                    Text(
+                        text = "Snooze",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(5, 10, 15, 30).forEach { mins ->
+                            FilledTonalButton(onClick = { onSnooze(mins) }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Snooze,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Text("${mins}m")
+                            }
+                        }
+                        OutlinedButton(onClick = { showCustomSnooze = true }) {
+                            Text("Custom")
                         }
                     }
-                    OutlinedButton(onClick = { showCustomSnooze = true }) {
-                        Text("Custom")
-                    }
                 }
+            } else {
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
             Row(
@@ -203,18 +211,20 @@ private fun AlarmScreen(
                     Spacer(modifier = Modifier.size(8.dp))
                     Text("Dismiss")
                 }
-                Button(
-                    onClick = onComplete,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(56.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Icon(Icons.Rounded.CheckCircle, contentDescription = null)
-                    Spacer(modifier = Modifier.size(8.dp))
-                    Text("Complete")
+                if (!isOccasion) {
+                    Button(
+                        onClick = onComplete,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = null)
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text("Complete")
+                    }
                 }
             }
         }

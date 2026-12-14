@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Insights
@@ -43,10 +44,16 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cadence.tasks.alarm.NotificationHelper
+import com.cadence.tasks.data.local.EventWithPerson
+import com.cadence.tasks.data.local.PersonEntity
 import com.cadence.tasks.data.local.TaskWithDetails
+import com.cadence.tasks.ui.components.EventEditorSheet
+import com.cadence.tasks.ui.components.PersonEditorSheet
+import com.cadence.tasks.ui.components.QuickAddDialog
 import com.cadence.tasks.ui.components.SnoozeDialog
 import com.cadence.tasks.ui.components.TaskEditorSheet
 import com.cadence.tasks.ui.screens.CalendarScreen
+import com.cadence.tasks.ui.screens.PeopleEventsScreen
 import com.cadence.tasks.ui.screens.ProgressScreen
 import com.cadence.tasks.ui.screens.SettingsScreen
 import com.cadence.tasks.ui.screens.TasksScreen
@@ -61,6 +68,7 @@ import java.time.format.DateTimeFormatter
 private enum class AppTab(val label: String) {
     TASKS("Tasks"),
     CALENDAR("Calendar"),
+    PEOPLE("People"),
     PROGRESS("Progress"),
     SETTINGS("Settings")
 }
@@ -71,22 +79,41 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val initialTaskId = intent?.getLongExtra(NotificationHelper.EXTRA_TASK_ID, -1L) ?: -1L
+        val initialTaskId = intent?.getLongExtra(EXTRA_OPEN_TASK_ID, -1L)?.takeIf { it > 0 }
+            ?: intent?.getLongExtra(NotificationHelper.EXTRA_TASK_ID, -1L) ?: -1L
+        val initialOpenQuickAdd = intent?.getBooleanExtra(
+            com.cadence.tasks.widget.TymoraWidgetUpdater.EXTRA_OPEN_QUICK_ADD,
+            false
+        ) ?: false
+        val initialTabExtra = intent?.getStringExtra(
+            com.cadence.tasks.widget.TymoraWidgetUpdater.EXTRA_OPEN_TAB
+        )
         val app = application as CadenceApplication
 
         setContent {
             val viewModel: MainViewModel = viewModel(
                 factory = MainViewModel.Factory(app, app.container)
             )
-            CadenceRoot(viewModel = viewModel, initialTaskId = initialTaskId)
+            CadenceRoot(
+                viewModel = viewModel,
+                initialTaskId = initialTaskId,
+                initialOpenQuickAdd = initialOpenQuickAdd,
+                initialTabName = initialTabExtra
+            )
         }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_TASK_ID = "extra_open_task_id"
     }
 }
 
 @Composable
 private fun CadenceRoot(
     viewModel: MainViewModel,
-    initialTaskId: Long
+    initialTaskId: Long,
+    initialOpenQuickAdd: Boolean = false,
+    initialTabName: String? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -97,14 +124,34 @@ private fun CadenceRoot(
     val filteredTasks by viewModel.filteredTasks.collectAsState()
     val categories by viewModel.categories.collectAsState()
     val history by viewModel.history.collectAsState()
+    val allPeople by viewModel.allPeople.collectAsState()
+    val allEvents by viewModel.allEvents.collectAsState()
+    val voiceRecordings by viewModel.voiceRecordings.collectAsState()
     val filterState by viewModel.filterState.collectAsState()
     val permissionStatus by viewModel.permissionStatus.collectAsState()
 
-    var currentTab by remember { mutableStateOf(AppTab.TASKS) }
+    var currentTab by remember {
+        mutableStateOf(
+            when (initialTabName) {
+                "people" -> AppTab.PEOPLE
+                "calendar" -> AppTab.CALENDAR
+                else -> AppTab.TASKS
+            }
+        )
+    }
     var editingTask by remember { mutableStateOf<TaskWithDetails?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var editorInitialDate by remember { mutableStateOf<LocalDate?>(null) }
     var snoozingTask by remember { mutableStateOf<TaskWithDetails?>(null) }
+
+    var editingPerson by remember { mutableStateOf<PersonEntity?>(null) }
+    var showPersonEditor by remember { mutableStateOf(false) }
+
+    var editingEvent by remember { mutableStateOf<EventWithPerson?>(null) }
+    var showEventEditor by remember { mutableStateOf(false) }
+
+    var showQuickAdd by remember { mutableStateOf(initialOpenQuickAdd) }
+
     var pendingRestoreReplace by remember { mutableStateOf(false) }
 
     // Refresh permission status whenever user returns from system settings
@@ -217,15 +264,13 @@ private fun CadenceRoot(
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             floatingActionButton = {
-                if (currentTab == AppTab.TASKS || currentTab == AppTab.CALENDAR) {
+                if (currentTab == AppTab.TASKS || currentTab == AppTab.CALENDAR || currentTab == AppTab.PEOPLE) {
                     FloatingActionButton(
                         onClick = {
-                            editingTask = null
-                            editorInitialDate = null
-                            showEditor = true
+                            showQuickAdd = true
                         }
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = "Create task")
+                        Icon(Icons.Rounded.Add, contentDescription = "Quick Add")
                     }
                 }
             },
@@ -242,6 +287,12 @@ private fun CadenceRoot(
                         onClick = { currentTab = AppTab.CALENDAR },
                         icon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null) },
                         label = { Text("Calendar") }
+                    )
+                    NavigationBarItem(
+                        selected = currentTab == AppTab.PEOPLE,
+                        onClick = { currentTab = AppTab.PEOPLE },
+                        icon = { Icon(Icons.Rounded.Cake, contentDescription = null) },
+                        label = { Text("People") }
                     )
                     NavigationBarItem(
                         selected = currentTab == AppTab.PROGRESS,
@@ -292,6 +343,8 @@ private fun CadenceRoot(
                     )
                     AppTab.CALENDAR -> CalendarScreen(
                         tasks = allTasks,
+                        people = allPeople,
+                        events = allEvents,
                         onToggleComplete = viewModel::completeTask,
                         onReopenTask = viewModel::reopenTask,
                         onTaskClick = { item ->
@@ -305,6 +358,34 @@ private fun CadenceRoot(
                             editingTask = null
                             editorInitialDate = date
                             showEditor = true
+                        },
+                        onPersonClick = { person ->
+                            editingPerson = person
+                            showPersonEditor = true
+                        },
+                        onEventClick = { item ->
+                            editingEvent = item
+                            showEventEditor = true
+                        }
+                    )
+                    AppTab.PEOPLE -> PeopleEventsScreen(
+                        people = allPeople,
+                        events = allEvents,
+                        onAddPersonClick = {
+                            editingPerson = null
+                            showPersonEditor = true
+                        },
+                        onEditPersonClick = { person ->
+                            editingPerson = person
+                            showPersonEditor = true
+                        },
+                        onAddEventClick = {
+                            editingEvent = null
+                            showEventEditor = true
+                        },
+                        onEditEventClick = { item ->
+                            editingEvent = item
+                            showEventEditor = true
                         }
                     )
                     AppTab.PROGRESS -> ProgressScreen(
@@ -316,6 +397,7 @@ private fun CadenceRoot(
                     AppTab.SETTINGS -> SettingsScreen(
                         settings = settings,
                         categories = categories,
+                        voiceRecordings = voiceRecordings,
                         permissionStatus = permissionStatus,
                         onThemeModeChange = viewModel::setThemeMode,
                         onDynamicColorChange = viewModel::setUseDynamicColor,
@@ -323,6 +405,10 @@ private fun CadenceRoot(
                         onDefaultSoundChange = viewModel::setDefaultSoundEnabled,
                         onDefaultVibrationChange = viewModel::setDefaultVibrationEnabled,
                         onDefaultAlarmSoundChange = viewModel::setDefaultAlarmSound,
+                        onSaveVoiceRecording = viewModel::saveVoiceRecording,
+                        onRenameVoiceRecording = viewModel::renameVoiceRecording,
+                        onCheckVoiceUsage = viewModel::getVoiceRecordingUsage,
+                        onDeleteVoiceRecording = viewModel::deleteVoiceRecording,
                         onRequestNotificationPermission = ::requestNotifications,
                         onRequestExactAlarmPermission = ::requestExactAlarms,
                         onSaveCategory = viewModel::saveCategory,
@@ -347,6 +433,11 @@ private fun CadenceRoot(
             initialDate = editorInitialDate,
             categories = categories,
             userSettings = settings,
+            voiceRecordings = voiceRecordings,
+            onSaveVoiceRecording = viewModel::saveVoiceRecording,
+            onRenameVoiceRecording = viewModel::renameVoiceRecording,
+            onCheckVoiceUsage = viewModel::getVoiceRecordingUsage,
+            onDeleteVoiceRecording = viewModel::deleteVoiceRecording,
             onDismiss = { showEditor = false },
             onSave = { task, subtasks ->
                 viewModel.saveTask(task, subtasks) {
@@ -359,6 +450,71 @@ private fun CadenceRoot(
             },
             onCreateCategory = { name, color ->
                 viewModel.saveCategory(name, color)
+            }
+        )
+    }
+
+    if (showPersonEditor) {
+        PersonEditorSheet(
+            existingPerson = editingPerson,
+            voiceRecordings = voiceRecordings,
+            onSaveVoiceRecording = viewModel::saveVoiceRecording,
+            onRenameVoiceRecording = viewModel::renameVoiceRecording,
+            onCheckVoiceUsage = viewModel::getVoiceRecordingUsage,
+            onDeleteVoiceRecording = viewModel::deleteVoiceRecording,
+            onDismiss = { showPersonEditor = false },
+            onSave = { person ->
+                viewModel.savePerson(person) {
+                    showPersonEditor = false
+                }
+            },
+            onDelete = { id ->
+                viewModel.deletePerson(id)
+                showPersonEditor = false
+            }
+        )
+    }
+
+    if (showEventEditor) {
+        EventEditorSheet(
+            existingEvent = editingEvent,
+            people = allPeople,
+            voiceRecordings = voiceRecordings,
+            onSaveVoiceRecording = viewModel::saveVoiceRecording,
+            onRenameVoiceRecording = viewModel::renameVoiceRecording,
+            onCheckVoiceUsage = viewModel::getVoiceRecordingUsage,
+            onDeleteVoiceRecording = viewModel::deleteVoiceRecording,
+            onDismiss = { showEventEditor = false },
+            onSave = { event ->
+                viewModel.saveEvent(event) {
+                    showEventEditor = false
+                }
+            },
+            onDelete = { id ->
+                viewModel.deleteEvent(id)
+                showEventEditor = false
+            }
+        )
+    }
+
+    if (showQuickAdd) {
+        QuickAddDialog(
+            categories = categories,
+            voiceRecordings = voiceRecordings,
+            onSaveVoiceRecording = viewModel::saveVoiceRecording,
+            onRenameVoiceRecording = viewModel::renameVoiceRecording,
+            onCheckVoiceUsage = viewModel::getVoiceRecordingUsage,
+            onDeleteVoiceRecording = viewModel::deleteVoiceRecording,
+            onDismiss = { showQuickAdd = false },
+            onSaveTask = { task ->
+                viewModel.saveTask(task, emptyList()) {
+                    showQuickAdd = false
+                }
+            },
+            onSaveEvent = { event ->
+                viewModel.saveEvent(event) {
+                    showQuickAdd = false
+                }
             }
         )
     }

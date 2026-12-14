@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -51,10 +52,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.cadence.tasks.alarm.NotificationHelper
 import com.cadence.tasks.data.local.CategoryEntity
+import com.cadence.tasks.data.local.VoiceRecordingEntity
 import com.cadence.tasks.data.model.ThemeMode
 import com.cadence.tasks.data.preferences.UserSettings
+import com.cadence.tasks.data.repository.VoiceRecordingUsage
 import com.cadence.tasks.ui.components.NewCategoryDialog
 import com.cadence.tasks.ui.components.SoundPickerControl
+import com.cadence.tasks.ui.components.VoiceRecorderSheet
 import com.cadence.tasks.ui.viewmodel.PermissionStatus
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -62,6 +66,7 @@ import com.cadence.tasks.ui.viewmodel.PermissionStatus
 fun SettingsScreen(
     settings: UserSettings,
     categories: List<CategoryEntity>,
+    voiceRecordings: List<VoiceRecordingEntity> = emptyList(),
     permissionStatus: PermissionStatus,
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
@@ -69,6 +74,10 @@ fun SettingsScreen(
     onDefaultSoundChange: (Boolean) -> Unit,
     onDefaultVibrationChange: (Boolean) -> Unit,
     onDefaultAlarmSoundChange: (String?, String) -> Unit,
+    onSaveVoiceRecording: (VoiceRecordingEntity, (VoiceRecordingEntity) -> Unit) -> Unit = { _, _ -> },
+    onRenameVoiceRecording: (VoiceRecordingEntity, String) -> Unit = { _, _ -> },
+    onCheckVoiceUsage: suspend (VoiceRecordingEntity) -> VoiceRecordingUsage = { VoiceRecordingUsage(0, emptyList()) },
+    onDeleteVoiceRecording: (VoiceRecordingEntity) -> Unit = {},
     onRequestNotificationPermission: () -> Unit,
     onRequestExactAlarmPermission: () -> Unit,
     onSaveCategory: (String, Long, Long) -> Unit,
@@ -80,6 +89,7 @@ fun SettingsScreen(
     var editingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
     var showNewCategory by remember { mutableStateOf(false) }
     var showRestoreModeDialog by remember { mutableStateOf(false) }
+    var showVoiceManager by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -169,8 +179,21 @@ fun SettingsScreen(
                         currentSoundUri = settings.defaultAlarmSoundUri,
                         onSoundSelected = { uri, title ->
                             onDefaultAlarmSoundChange(uri, title ?: "System default alarm")
-                        }
+                        },
+                        voiceRecordings = voiceRecordings,
+                        onSaveVoiceRecording = onSaveVoiceRecording,
+                        onRenameVoiceRecording = onRenameVoiceRecording,
+                        onCheckVoiceUsage = onCheckVoiceUsage,
+                        onDeleteVoiceRecording = onDeleteVoiceRecording
                     )
+                    OutlinedButton(
+                        onClick = { showVoiceManager = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Manage Personal Voice Recordings (${voiceRecordings.size})")
+                    }
                     OutlinedButton(
                         onClick = {
                             val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
@@ -366,6 +389,22 @@ fun SettingsScreen(
                     }
                 }
             }
+        )
+    }
+
+    if (showVoiceManager) {
+        VoiceRecorderSheet(
+            savedRecordings = voiceRecordings,
+            selectedSoundUri = settings.defaultAlarmSoundUri,
+            onDismiss = { showVoiceManager = false },
+            onSelectRecording = { rec ->
+                onDefaultAlarmSoundChange(rec.uriString(), rec.title)
+                showVoiceManager = false
+            },
+            onSaveNewRecording = onSaveVoiceRecording,
+            onRenameRecording = onRenameVoiceRecording,
+            onCheckUsage = onCheckVoiceUsage,
+            onDeleteRecording = onDeleteVoiceRecording
         )
     }
 }

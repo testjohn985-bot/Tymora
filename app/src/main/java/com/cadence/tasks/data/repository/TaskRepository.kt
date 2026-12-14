@@ -9,9 +9,19 @@ import com.cadence.tasks.data.local.CompletionHistoryEntity
 import com.cadence.tasks.data.local.SubtaskEntity
 import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.local.TaskWithDetails
+import com.cadence.tasks.data.local.EventEntity
+import com.cadence.tasks.data.local.EventWithPerson
+import com.cadence.tasks.data.local.PersonEntity
+import com.cadence.tasks.data.local.VoiceRecordingEntity
 import com.cadence.tasks.data.model.RecurrenceType
 import com.cadence.tasks.domain.RecurrenceCalculator
 import kotlinx.coroutines.flow.Flow
+import java.io.File
+
+data class VoiceRecordingUsage(
+    val count: Int,
+    val titles: List<String>
+)
 
 class TaskRepository(
     private val context: Context,
@@ -21,6 +31,9 @@ class TaskRepository(
     val tasksFlow: Flow<List<TaskWithDetails>> = dao.observeAllTasksWithDetails()
     val categoriesFlow: Flow<List<CategoryEntity>> = dao.observeAllCategories()
     val historyFlow: Flow<List<CompletionHistoryEntity>> = dao.observeCompletionHistory()
+    val peopleFlow: Flow<List<PersonEntity>> = dao.observeAllPeople()
+    val eventsFlow: Flow<List<EventWithPerson>> = dao.observeAllEventsWithPerson()
+    val voiceRecordingsFlow: Flow<List<VoiceRecordingEntity>> = dao.observeAllVoiceRecordings()
 
     fun observeTask(taskId: Long): Flow<TaskWithDetails?> = dao.observeTaskWithDetails(taskId)
 
@@ -46,6 +59,7 @@ class TaskRepository(
 
         val finalTask = toSave.copy(id = savedId)
         alarmScheduler.scheduleTask(finalTask)
+        notifyWidgetsChanged()
         return savedId
     }
 
@@ -53,6 +67,7 @@ class TaskRepository(
         alarmScheduler.cancelTask(taskId)
         NotificationHelper.cancelTaskNotification(context, taskId)
         dao.deleteTaskById(taskId)
+        notifyWidgetsChanged()
     }
 
     suspend fun toggleSubtask(subtask: SubtaskEntity) {
@@ -104,6 +119,7 @@ class TaskRepository(
             alarmScheduler.cancelTask(task.id)
             NotificationHelper.cancelTaskNotification(context, task.id)
         }
+        notifyWidgetsChanged()
     }
 
     suspend fun reopenTask(taskId: Long) {
@@ -115,6 +131,7 @@ class TaskRepository(
         )
         dao.updateTask(updated)
         alarmScheduler.scheduleTask(updated)
+        notifyWidgetsChanged()
     }
 
     suspend fun snoozeTask(taskId: Long, minutes: Int) {
@@ -129,6 +146,7 @@ class TaskRepository(
         dao.updateTask(updated)
         NotificationHelper.cancelTaskNotification(context, taskId)
         alarmScheduler.scheduleTask(updated)
+        notifyWidgetsChanged()
     }
 
     suspend fun clearSnooze(taskId: Long) {
@@ -162,8 +180,139 @@ class TaskRepository(
         dao.clearCompletionHistory()
     }
 
+    suspend fun getPersonById(personId: Long): PersonEntity? = dao.getPersonById(personId)
+
+    suspend fun savePerson(person: PersonEntity): Long {
+        val savedId = if (person.id == 0L) {
+            dao.insertPerson(person)
+        } else {
+            dao.updatePerson(person)
+            person.id
+        }
+        val finalPerson = person.copy(id = savedId)
+        alarmScheduler.schedulePersonBirthday(finalPerson)
+        notifyWidgetsChanged()
+        return savedId
+    }
+
+    suspend fun deletePerson(personId: Long) {
+        alarmScheduler.cancelPersonBirthday(personId)
+        NotificationHelper.cancelBirthdayNotification(context, personId)
+        dao.deletePersonById(personId)
+        notifyWidgetsChanged()
+    }
+
+    suspend fun getEventWithPersonById(eventId: Long): EventWithPerson? = dao.getEventWithPersonById(eventId)
+
+    suspend fun saveEvent(event: EventEntity): Long {
+        val savedId = if (event.id == 0L) {
+            dao.insertEvent(event)
+        } else {
+            dao.updateEvent(event)
+            event.id
+        }
+        val finalEvent = event.copy(id = savedId)
+        alarmScheduler.scheduleEvent(finalEvent)
+        notifyWidgetsChanged()
+        return savedId
+    }
+
+    suspend fun deleteEvent(eventId: Long) {
+        alarmScheduler.cancelEvent(eventId)
+        NotificationHelper.cancelEventNotification(context, eventId)
+        dao.deleteEventById(eventId)
+        notifyWidgetsChanged()
+    }
+
+    suspend fun saveVoiceRecording(recording: VoiceRecordingEntity): Long {
+        return if (recording.id == 0L) {
+            dao.insertVoiceRecording(recording)
+        } else {
+            dao.updateVoiceRecording(recording)
+            recording.id
+        }
+    }
+
+    suspend fun renameVoiceRecording(recording: VoiceRecordingEntity, newTitle: String) {
+        val trimmed = newTitle.trim()
+        if (trimmed.isEmpty()) return
+        val updated = recording.copy(title = trimmed)
+        dao.updateVoiceRecording(updated)
+
+        val uriStr = recording.uriString()
+        dao.getAllTasksWithDetailsOnce().forEach { details ->
+            if (details.task.customSoundUri == uriStr) {
+                dao.updateTask(details.task.copy(customSoundTitle = trimmed))
+            }
+        }
+        dao.getAllPeopleOnce().forEach { person ->
+            if (person.customSoundUri == uriStr) {
+                dao.updatePerson(person.copy(customSoundTitle = trimmed))
+            }
+        }
+        dao.getAllEventsOnce().forEach { event ->
+            if (event.customSoundUri == uriStr) {
+                dao.updateEvent(event.copy(customSoundTitle = trimmed))
+            }
+        }
+    }
+
+    suspend fun getVoiceRecordingUsage(recording: VoiceRecordingEntity): VoiceRecordingUsage {
+        val uriStr = recording.uriString()
+        val titles = mutableListOf<String>()
+
+        dao.getAllTasksWithDetailsOnce().forEach { details ->
+            if (!details.task.isCompleted && details.task.customSoundUri == uriStr) {
+                titles.add("Task: ${details.task.title}")
+            }
+        }
+        dao.getAllPeopleOnce().forEach { person ->
+            if (person.customSoundUri == uriStr) {
+                titles.add("Birthday: ${person.name}")
+            }
+        }
+        dao.getAllEventsOnce().forEach { event ->
+            if (event.customSoundUri == uriStr) {
+                titles.add("Event: ${event.title}")
+            }
+        }
+        return VoiceRecordingUsage(count = titles.size, titles = titles)
+    }
+
+    suspend fun deleteVoiceRecording(recording: VoiceRecordingEntity) {
+        val uriStr = recording.uriString()
+        dao.getAllTasksWithDetailsOnce().forEach { details ->
+            if (details.task.customSoundUri == uriStr) {
+                dao.updateTask(details.task.copy(customSoundUri = null, customSoundTitle = null))
+            }
+        }
+        dao.getAllPeopleOnce().forEach { person ->
+            if (person.customSoundUri == uriStr) {
+                dao.updatePerson(person.copy(customSoundUri = null, customSoundTitle = null))
+            }
+        }
+        dao.getAllEventsOnce().forEach { event ->
+            if (event.customSoundUri == uriStr) {
+                dao.updateEvent(event.copy(customSoundUri = null, customSoundTitle = null))
+            }
+        }
+
+        dao.deleteVoiceRecordingById(recording.id)
+        runCatching {
+            val file = File(recording.filePath)
+            if (file.exists()) file.delete()
+        }
+    }
+
     suspend fun rescheduleAllActiveReminders() {
         val activeTasks = dao.getActiveScheduledTasks()
-        alarmScheduler.rescheduleAll(activeTasks)
+        val allPeople = dao.getAllPeopleOnce()
+        val allEvents = dao.getAllEventsOnce()
+        alarmScheduler.rescheduleAll(activeTasks, allPeople, allEvents)
+        notifyWidgetsChanged()
+    }
+
+    private fun notifyWidgetsChanged() {
+        com.cadence.tasks.widget.TymoraWidgetUpdater.updateAllWidgetsAsync(context)
     }
 }

@@ -6,6 +6,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import com.cadence.tasks.data.model.EventType
 import com.cadence.tasks.data.model.Priority
 import com.cadence.tasks.data.model.RecurrenceType
 import com.cadence.tasks.data.model.ReminderMode
@@ -113,4 +114,86 @@ data class TaskWithDetails(
 ) {
     val sortedSubtasks: List<SubtaskEntity>
         get() = subtasks.sortedBy { it.sortOrder }
+}
+
+@Entity(
+    tableName = "people",
+    indices = [Index("name")]
+)
+data class PersonEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val name: String,
+    val relationship: String = "Friend",
+    val birthMonth: Int? = null,
+    val birthDay: Int? = null,
+    val birthYear: Int? = null,
+    val profilePictureUri: String? = null,
+    val notes: String = "",
+    val giftIdeas: String = "",
+    val advanceReminderDays: Int = 0,
+    val reminderTimeHour: Int = 9,
+    val reminderTimeMinute: Int = 0,
+    val reminderMode: ReminderMode = ReminderMode.NOTIFICATION,
+    val customSoundUri: String? = null,
+    val customSoundTitle: String? = null,
+    val createdAtMillis: Long = System.currentTimeMillis()
+) {
+    val hasBirthday: Boolean
+        get() = birthMonth != null && birthDay != null
+}
+
+@Entity(
+    tableName = "events",
+    foreignKeys = [
+        ForeignKey(
+            entity = PersonEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["personId"],
+            onDelete = ForeignKey.SET_NULL
+        )
+    ],
+    indices = [Index("eventDateMillis"), Index("personId")]
+)
+data class EventEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val title: String,
+    val eventType: EventType = EventType.SPECIAL_OCCASION,
+    val personId: Long? = null,
+    val eventDateMillis: Long,
+    val hasTime: Boolean = false,
+    val description: String = "",
+    val recurrenceType: RecurrenceType = RecurrenceType.NONE,
+    val reminderMode: ReminderMode = ReminderMode.NOTIFICATION,
+    val advanceReminderDays: Int = 0,
+    val soundEnabled: Boolean = true,
+    val vibrationEnabled: Boolean = true,
+    val customSoundUri: String? = null,
+    val customSoundTitle: String? = null,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+data class EventWithPerson(
+    @Embedded val event: EventEntity,
+    @Relation(
+        parentColumn = "personId",
+        entityColumn = "id"
+    )
+    val person: PersonEntity?
+)
+
+@Entity(
+    tableName = "voice_recordings",
+    indices = [Index("createdAtMillis")]
+)
+data class VoiceRecordingEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val title: String,
+    val filePath: String,
+    val durationMillis: Long = 0L,
+    val createdAtMillis: Long = System.currentTimeMillis()
+) {
+    fun uriString(): String = android.net.Uri.fromFile(java.io.File(filePath)).toString()
 }

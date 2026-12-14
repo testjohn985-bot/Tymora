@@ -101,4 +101,79 @@ interface CadenceDao {
 
     @Query("DELETE FROM completion_history")
     suspend fun clearCompletionHistory()
+
+    // People & Birthdays
+    @Query("SELECT * FROM people ORDER BY name ASC")
+    fun observeAllPeople(): Flow<List<PersonEntity>>
+
+    @Query("SELECT * FROM people ORDER BY name ASC")
+    suspend fun getAllPeopleOnce(): List<PersonEntity>
+
+    @Query("SELECT * FROM people WHERE id = :personId")
+    suspend fun getPersonById(personId: Long): PersonEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPerson(person: PersonEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPeople(people: List<PersonEntity>)
+
+    @Update
+    suspend fun updatePerson(person: PersonEntity)
+
+    @Query("DELETE FROM people WHERE id = :personId")
+    suspend fun deletePersonById(personId: Long)
+
+    @Query("DELETE FROM people")
+    suspend fun deleteAllPeople()
+
+    // Important Events
+    @Transaction
+    @Query("SELECT * FROM events ORDER BY eventDateMillis ASC")
+    fun observeAllEventsWithPerson(): Flow<List<EventWithPerson>>
+
+    @Transaction
+    @Query("SELECT * FROM events ORDER BY eventDateMillis ASC")
+    suspend fun getAllEventsWithPersonOnce(): List<EventWithPerson>
+
+    @Query("SELECT * FROM events ORDER BY eventDateMillis ASC")
+    suspend fun getAllEventsOnce(): List<EventEntity>
+
+    @Transaction
+    @Query("SELECT * FROM events WHERE id = :eventId")
+    suspend fun getEventWithPersonById(eventId: Long): EventWithPerson?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertEvent(event: EventEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertEvents(events: List<EventEntity>)
+
+    @Update
+    suspend fun updateEvent(event: EventEntity)
+
+    @Query("DELETE FROM events WHERE id = :eventId")
+    suspend fun deleteEventById(eventId: Long)
+
+    @Query("DELETE FROM events")
+    suspend fun deleteAllEvents()
+
+    // Voice Recordings
+    @Query("SELECT * FROM voice_recordings ORDER BY createdAtMillis DESC")
+    fun observeAllVoiceRecordings(): Flow<List<VoiceRecordingEntity>>
+
+    @Query("SELECT * FROM voice_recordings ORDER BY createdAtMillis DESC")
+    suspend fun getAllVoiceRecordingsOnce(): List<VoiceRecordingEntity>
+
+    @Query("SELECT * FROM voice_recordings WHERE id = :recordingId")
+    suspend fun getVoiceRecordingById(recordingId: Long): VoiceRecordingEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertVoiceRecording(recording: VoiceRecordingEntity): Long
+
+    @Update
+    suspend fun updateVoiceRecording(recording: VoiceRecordingEntity)
+
+    @Query("DELETE FROM voice_recordings WHERE id = :recordingId")
+    suspend fun deleteVoiceRecordingById(recordingId: Long)
 }
