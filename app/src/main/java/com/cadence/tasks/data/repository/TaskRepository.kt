@@ -14,9 +14,14 @@ import com.cadence.tasks.data.local.EventWithPerson
 import com.cadence.tasks.data.local.PersonEntity
 import com.cadence.tasks.data.local.VoiceRecordingEntity
 import com.cadence.tasks.data.model.RecurrenceType
+import com.cadence.tasks.data.preferences.UserPreferencesRepository
 import com.cadence.tasks.domain.RecurrenceCalculator
 import kotlinx.coroutines.flow.Flow
 import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 
 data class VoiceRecordingUsage(
     val count: Int,
@@ -26,7 +31,8 @@ data class VoiceRecordingUsage(
 class TaskRepository(
     private val context: Context,
     private val dao: CadenceDao,
-    val alarmScheduler: AlarmScheduler
+    val alarmScheduler: AlarmScheduler,
+    private val preferences: UserPreferencesRepository
 ) {
     val tasksFlow: Flow<List<TaskWithDetails>> = dao.observeAllTasksWithDetails()
     val categoriesFlow: Flow<List<CategoryEntity>> = dao.observeAllCategories()
@@ -59,6 +65,10 @@ class TaskRepository(
 
         val finalTask = toSave.copy(id = savedId)
         alarmScheduler.scheduleTask(finalTask)
+        val settings = preferences.getSettingsOnce()
+        dao.getTaskWithDetailsById(savedId)?.let { details ->
+            NotificationHelper.syncActiveTaskNotification(context, details, settings)
+        }
         notifyWidgetsChanged()
         return savedId
     }
@@ -72,6 +82,10 @@ class TaskRepository(
 
     suspend fun toggleSubtask(subtask: SubtaskEntity) {
         dao.updateSubtask(subtask.copy(isDone = !subtask.isDone))
+        val settings = preferences.getSettingsOnce()
+        dao.getTaskWithDetailsById(subtask.taskId)?.let { details ->
+            NotificationHelper.syncActiveTaskNotification(context, details, settings)
+        }
     }
 
     suspend fun completeTask(taskId: Long) {
@@ -157,6 +171,45 @@ class TaskRepository(
         )
         dao.updateTask(updated)
         alarmScheduler.scheduleTask(updated)
+    }
+
+    suspend fun rescheduleTaskToToday(taskId: Long) {
+        val details = dao.getTaskWithDetailsById(taskId) ?: return
+        val task = details.task
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val now = System.currentTimeMillis()
+
+        val preservedTime = task.dueAtMillis?.let {
+            Instant.ofEpochMilli(it).atZone(zone).toLocalTime()
+        } ?: LocalTime.of(9, 0)
+
+        var newDueMillis = today.atTime(preservedTime).atZone(zone).toInstant().toEpochMilli()
+        if (newDueMillis <= now) {
+            val nextHour = LocalTime.now(zone).plusHours(1).withMinute(0).withSecond(0).withNano(0)
+            val fallbackTime = if (nextHour.isBefore(LocalTime.now(zone))) LocalTime.of(23, 45) else nextHour
+            newDueMillis = today.atTime(fallbackTime).atZone(zone).toInstant().toEpochMilli()
+        }
+
+        val updated = task.copy(
+            dueAtMillis = newDueMillis,
+            snoozedUntilMillis = null,
+            isCompleted = false,
+            completedAtMillis = null,
+            updatedAtMillis = now
+        )
+        dao.updateTask(updated)
+        NotificationHelper.cancelTaskNotification(context, taskId)
+        alarmScheduler.scheduleTask(updated)
+        notifyWidgetsChanged()
+    }
+
+    suspend fun resyncActiveNotifications() {
+        val settings = preferences.getSettingsOnce()
+        val allDetails = dao.getAllTasksWithDetailsOnce()
+        allDetails.forEach { details ->
+            NotificationHelper.syncActiveTaskNotification(context, details, settings)
+        }
     }
 
     suspend fun saveCategory(category: CategoryEntity): Long {
@@ -309,6 +362,9 @@ class TaskRepository(
         val allPeople = dao.getAllPeopleOnce()
         val allEvents = dao.getAllEventsOnce()
         alarmScheduler.rescheduleAll(activeTasks, allPeople, allEvents)
+        val allTaskDetails = dao.getAllTasksWithDetailsOnce()
+        val settings = preferences.getSettingsOnce()
+        NotificationHelper.restorePersistentNotificationsOnBoot(context, allTaskDetails, settings)
         notifyWidgetsChanged()
     }
 

@@ -25,7 +25,8 @@ class AppContainer(application: Application) {
         TaskRepository(
             context = application,
             dao = database.cadenceDao(),
-            alarmScheduler = alarmScheduler
+            alarmScheduler = alarmScheduler,
+            preferences = preferences
         )
     }
 

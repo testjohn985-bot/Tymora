@@ -43,3 +43,40 @@ enum class EventType(val label: String) {
     MILESTONE("Personal Milestone"),
     CUSTOM("Custom Event")
 }
+
+@Serializable
+enum class PersistentNotificationScope(val label: String) {
+    ALL_TASKS("All tasks with reminders"),
+    IMPORTANT_ONLY("Important tasks only (High / Urgent / Alarm)")
+}
+
+@Serializable
+enum class PersistentNotificationBehavior(val label: String) {
+    STICKY_ONGOING("Pinned until completed (ongoing)"),
+    RETAIN_ON_TAP("Dismissible, stays when tapped")
+}
+
+enum class WidgetContentMode(val label: String) {
+    ALL("Tasks, Reminders & Events"),
+    TASKS_AND_REMINDERS("Tasks & Reminders"),
+    TASKS_ONLY("Tasks Only"),
+    REMINDERS_ONLY("Reminders Only"),
+    BIRTHDAYS_EVENTS("Birthdays & Events")
+}
+
+enum class WidgetTimeScope(val label: String) {
+    TODAY("Today"),
+    UPCOMING("Today & Upcoming")
+}
+
+enum class WidgetThemeMode(val label: String) {
+    DARK("Dark"),
+    LIGHT("Light"),
+    TRANSPARENT("Transparent")
+}
+
+enum class WidgetLayoutDensity(val label: String) {
+    DETAILED("Detailed"),
+    COMPACT("Compact")
+}
+

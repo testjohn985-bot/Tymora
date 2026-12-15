@@ -12,6 +12,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -20,19 +23,23 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,12 +60,14 @@ import com.cadence.tasks.ui.components.QuickAddDialog
 import com.cadence.tasks.ui.components.SnoozeDialog
 import com.cadence.tasks.ui.components.TaskEditorSheet
 import com.cadence.tasks.ui.screens.CalendarScreen
+import com.cadence.tasks.ui.screens.MyDayScreen
 import com.cadence.tasks.ui.screens.PeopleEventsScreen
 import com.cadence.tasks.ui.screens.ProgressScreen
 import com.cadence.tasks.ui.screens.SettingsScreen
 import com.cadence.tasks.ui.screens.TasksScreen
 import com.cadence.tasks.ui.theme.CadenceTheme
 import com.cadence.tasks.ui.viewmodel.MainViewModel
+import com.cadence.tasks.widget.TymoraWidgetUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,21 +82,22 @@ private enum class AppTab(val label: String) {
     SETTINGS("Settings")
 }
 
+private data class LaunchPayload(
+    val taskId: Long = -1L,
+    val openQuickAdd: Boolean = false,
+    val tabName: String? = null,
+    val nonce: Long = System.nanoTime()
+)
+
 class MainActivity : ComponentActivity() {
+
+    private var launchPayloadState by mutableStateOf(LaunchPayload())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val initialTaskId = intent?.getLongExtra(EXTRA_OPEN_TASK_ID, -1L)?.takeIf { it > 0 }
-            ?: intent?.getLongExtra(NotificationHelper.EXTRA_TASK_ID, -1L) ?: -1L
-        val initialOpenQuickAdd = intent?.getBooleanExtra(
-            com.cadence.tasks.widget.TymoraWidgetUpdater.EXTRA_OPEN_QUICK_ADD,
-            false
-        ) ?: false
-        val initialTabExtra = intent?.getStringExtra(
-            com.cadence.tasks.widget.TymoraWidgetUpdater.EXTRA_OPEN_TAB
-        )
+        launchPayloadState = extractPayload(intent)
         val app = application as CadenceApplication
 
         setContent {
@@ -96,11 +106,30 @@ class MainActivity : ComponentActivity() {
             )
             CadenceRoot(
                 viewModel = viewModel,
-                initialTaskId = initialTaskId,
-                initialOpenQuickAdd = initialOpenQuickAdd,
-                initialTabName = initialTabExtra
+                launchPayload = launchPayloadState
             )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        launchPayloadState = extractPayload(intent)
+    }
+
+    private fun extractPayload(intent: Intent?): LaunchPayload {
+        val taskId = intent?.getLongExtra(EXTRA_OPEN_TASK_ID, -1L)?.takeIf { it > 0 }
+            ?: intent?.getLongExtra(NotificationHelper.EXTRA_TASK_ID, -1L) ?: -1L
+        val openQuickAdd = intent?.getBooleanExtra(
+            TymoraWidgetUpdater.EXTRA_OPEN_QUICK_ADD,
+            false
+        ) ?: false
+        val tabName = intent?.getStringExtra(TymoraWidgetUpdater.EXTRA_OPEN_TAB)
+        return LaunchPayload(
+            taskId = taskId,
+            openQuickAdd = openQuickAdd,
+            tabName = tabName
+        )
     }
 
     companion object {
@@ -108,12 +137,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CadenceRoot(
     viewModel: MainViewModel,
-    initialTaskId: Long,
-    initialOpenQuickAdd: Boolean = false,
-    initialTabName: String? = null
+    launchPayload: LaunchPayload
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -130,15 +158,10 @@ private fun CadenceRoot(
     val filterState by viewModel.filterState.collectAsState()
     val permissionStatus by viewModel.permissionStatus.collectAsState()
 
-    var currentTab by remember {
-        mutableStateOf(
-            when (initialTabName) {
-                "people" -> AppTab.PEOPLE
-                "calendar" -> AppTab.CALENDAR
-                else -> AppTab.TASKS
-            }
-        )
-    }
+    var currentTab by remember { mutableStateOf(AppTab.TASKS) }
+    var tasksSubTabIndex by remember { mutableIntStateOf(0) } // 0 = My Day, 1 = All Tasks
+    var lastHandledTaskNonce by remember { mutableStateOf(-1L) }
+
     var editingTask by remember { mutableStateOf<TaskWithDetails?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var editorInitialDate by remember { mutableStateOf<LocalDate?>(null) }
@@ -150,7 +173,7 @@ private fun CadenceRoot(
     var editingEvent by remember { mutableStateOf<EventWithPerson?>(null) }
     var showEventEditor by remember { mutableStateOf(false) }
 
-    var showQuickAdd by remember { mutableStateOf(initialOpenQuickAdd) }
+    var showQuickAdd by remember { mutableStateOf(false) }
 
     var pendingRestoreReplace by remember { mutableStateOf(false) }
 
@@ -166,12 +189,35 @@ private fun CadenceRoot(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Open task if launched from a notification tap
-    LaunchedEffect(initialTaskId, allTasks) {
-        if (initialTaskId > 0L) {
-            val match = allTasks.firstOrNull { it.task.id == initialTaskId }
+    // Handle external intent launches (tabs, Quick Add)
+    LaunchedEffect(launchPayload.nonce) {
+        when (launchPayload.tabName) {
+            "people" -> currentTab = AppTab.PEOPLE
+            "calendar" -> currentTab = AppTab.CALENDAR
+            "progress" -> currentTab = AppTab.PROGRESS
+            "settings" -> currentTab = AppTab.SETTINGS
+            "tasks" -> {
+                currentTab = AppTab.TASKS
+                tasksSubTabIndex = 1
+            }
+            "my_day" -> {
+                currentTab = AppTab.TASKS
+                tasksSubTabIndex = 0
+            }
+        }
+        if (launchPayload.openQuickAdd) {
+            showQuickAdd = true
+        }
+    }
+
+    // Open task if launched from a notification or widget tap
+    LaunchedEffect(launchPayload.nonce, launchPayload.taskId, allTasks) {
+        if (launchPayload.taskId > 0L && lastHandledTaskNonce != launchPayload.nonce) {
+            val match = allTasks.firstOrNull { it.task.id == launchPayload.taskId }
             if (match != null) {
+                lastHandledTaskNonce = launchPayload.nonce
                 editingTask = match
+                editorInitialDate = null
                 showEditor = true
             }
         }
@@ -311,36 +357,96 @@ private fun CadenceRoot(
         ) { innerPadding ->
             Box(modifier = Modifier.padding(innerPadding)) {
                 when (currentTab) {
-                    AppTab.TASKS -> TasksScreen(
-                        tasks = filteredTasks,
-                        allTasks = allTasks,
-                        categories = categories,
-                        filterState = filterState,
-                        permissionStatus = permissionStatus,
-                        onRequestNotificationPermission = ::requestNotifications,
-                        onRequestExactAlarmPermission = ::requestExactAlarms,
-                        onSearchChange = viewModel::updateSearchQuery,
-                        onQuickFilterChange = viewModel::updateQuickFilter,
-                        onCategoryFilterChange = viewModel::updateCategoryFilter,
-                        onPriorityFilterChange = viewModel::updatePriorityFilter,
-                        onReminderModeFilterChange = viewModel::updateReminderModeFilter,
-                        onTagFilterChange = viewModel::updateTagFilter,
-                        onClearExtraFilters = viewModel::clearExtraFilters,
-                        onToggleComplete = viewModel::completeTask,
-                        onReopenTask = viewModel::reopenTask,
-                        onTaskClick = { item ->
-                            editingTask = item
-                            editorInitialDate = null
-                            showEditor = true
-                        },
-                        onToggleSubtask = viewModel::toggleSubtask,
-                        onSnoozeClick = { item -> snoozingTask = item },
-                        onAddTaskClick = {
-                            editingTask = null
-                            editorInitialDate = null
-                            showEditor = true
+                    AppTab.TASKS -> {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            SecondaryTabRow(
+                                selectedTabIndex = tasksSubTabIndex,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Tab(
+                                    selected = tasksSubTabIndex == 0,
+                                    onClick = { tasksSubTabIndex = 0 },
+                                    text = { Text("My Day") }
+                                )
+                                Tab(
+                                    selected = tasksSubTabIndex == 1,
+                                    onClick = { tasksSubTabIndex = 1 },
+                                    text = { Text("All Tasks") }
+                                )
+                            }
+
+                            if (tasksSubTabIndex == 0) {
+                                MyDayScreen(
+                                    allTasks = allTasks,
+                                    history = history,
+                                    people = allPeople,
+                                    events = allEvents,
+                                    permissionStatus = permissionStatus,
+                                    onRequestNotificationPermission = ::requestNotifications,
+                                    onRequestExactAlarmPermission = ::requestExactAlarms,
+                                    onToggleComplete = viewModel::completeTask,
+                                    onReopenTask = viewModel::reopenTask,
+                                    onTaskClick = { item ->
+                                        editingTask = item
+                                        editorInitialDate = null
+                                        showEditor = true
+                                    },
+                                    onToggleSubtask = viewModel::toggleSubtask,
+                                    onSnoozeClick = { item -> snoozingTask = item },
+                                    onRescheduleToToday = { item ->
+                                        viewModel.rescheduleTaskToToday(item.task.id)
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar("Moved \"${item.task.title}\" to Today")
+                                        }
+                                    },
+                                    onPersonClick = { person ->
+                                        editingPerson = person
+                                        showPersonEditor = true
+                                    },
+                                    onEventClick = { item ->
+                                        editingEvent = item
+                                        showEventEditor = true
+                                    },
+                                    onAddTaskClick = {
+                                        editingTask = null
+                                        editorInitialDate = LocalDate.now()
+                                        showEditor = true
+                                    }
+                                )
+                            } else {
+                                TasksScreen(
+                                    tasks = filteredTasks,
+                                    allTasks = allTasks,
+                                    categories = categories,
+                                    filterState = filterState,
+                                    permissionStatus = permissionStatus,
+                                    onRequestNotificationPermission = ::requestNotifications,
+                                    onRequestExactAlarmPermission = ::requestExactAlarms,
+                                    onSearchChange = viewModel::updateSearchQuery,
+                                    onQuickFilterChange = viewModel::updateQuickFilter,
+                                    onCategoryFilterChange = viewModel::updateCategoryFilter,
+                                    onPriorityFilterChange = viewModel::updatePriorityFilter,
+                                    onReminderModeFilterChange = viewModel::updateReminderModeFilter,
+                                    onTagFilterChange = viewModel::updateTagFilter,
+                                    onClearExtraFilters = viewModel::clearExtraFilters,
+                                    onToggleComplete = viewModel::completeTask,
+                                    onReopenTask = viewModel::reopenTask,
+                                    onTaskClick = { item ->
+                                        editingTask = item
+                                        editorInitialDate = null
+                                        showEditor = true
+                                    },
+                                    onToggleSubtask = viewModel::toggleSubtask,
+                                    onSnoozeClick = { item -> snoozingTask = item },
+                                    onAddTaskClick = {
+                                        editingTask = null
+                                        editorInitialDate = null
+                                        showEditor = true
+                                    }
+                                )
+                            }
                         }
-                    )
+                    }
                     AppTab.CALENDAR -> CalendarScreen(
                         tasks = allTasks,
                         people = allPeople,
@@ -405,6 +511,9 @@ private fun CadenceRoot(
                         onDefaultSoundChange = viewModel::setDefaultSoundEnabled,
                         onDefaultVibrationChange = viewModel::setDefaultVibrationEnabled,
                         onDefaultAlarmSoundChange = viewModel::setDefaultAlarmSound,
+                        onPersistentNotificationsChange = viewModel::setPersistentNotificationsEnabled,
+                        onPersistentScopeChange = viewModel::setPersistentNotificationScope,
+                        onPersistentBehaviorChange = viewModel::setPersistentNotificationBehavior,
                         onSaveVoiceRecording = viewModel::saveVoiceRecording,
                         onRenameVoiceRecording = viewModel::renameVoiceRecording,
                         onCheckVoiceUsage = viewModel::getVoiceRecordingUsage,

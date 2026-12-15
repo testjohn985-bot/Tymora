@@ -145,7 +145,8 @@ fun QuickAddDialog(
                     reminderMode = reminderMode,
                     customSoundUri = customSoundUri,
                     customSoundTitle = customSoundTitle,
-                    priority = selectedPriority
+                    priority = selectedPriority,
+                    tagsCsv = "Reminder"
                 )
                 onSaveTask(task)
             }

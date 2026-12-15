@@ -17,6 +17,8 @@ import com.cadence.tasks.data.local.SubtaskEntity
 import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.local.TaskWithDetails
 import com.cadence.tasks.data.local.VoiceRecordingEntity
+import com.cadence.tasks.data.model.PersistentNotificationBehavior
+import com.cadence.tasks.data.model.PersistentNotificationScope
 import com.cadence.tasks.data.model.Priority
 import com.cadence.tasks.data.model.RecurrenceType
 import com.cadence.tasks.data.model.ReminderMode
@@ -205,6 +207,10 @@ class MainViewModel(
         viewModelScope.launch { repository.clearSnooze(taskId) }
     }
 
+    fun rescheduleTaskToToday(taskId: Long) {
+        viewModelScope.launch { repository.rescheduleTaskToToday(taskId) }
+    }
+
     fun saveCategory(name: String, colorHex: Long, existingId: Long = 0L) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
@@ -318,6 +324,27 @@ class MainViewModel(
 
     fun setDefaultAlarmSound(uri: String?, title: String) {
         viewModelScope.launch { preferences.setDefaultAlarmSound(uri, title) }
+    }
+
+    fun setPersistentNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferences.setPersistentNotificationsEnabled(enabled)
+            repository.resyncActiveNotifications()
+        }
+    }
+
+    fun setPersistentNotificationScope(scope: PersistentNotificationScope) {
+        viewModelScope.launch {
+            preferences.setPersistentNotificationScope(scope)
+            repository.resyncActiveNotifications()
+        }
+    }
+
+    fun setPersistentNotificationBehavior(behavior: PersistentNotificationBehavior) {
+        viewModelScope.launch {
+            preferences.setPersistentNotificationBehavior(behavior)
+            repository.resyncActiveNotifications()
+        }
     }
 
     suspend fun exportBackupJson(): String = backupManager.exportJson()

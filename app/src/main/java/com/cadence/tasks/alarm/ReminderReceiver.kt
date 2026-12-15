@@ -35,8 +35,9 @@ class ReminderReceiver : BroadcastReceiver() {
                             ReminderMode.NOTIFICATION -> {
                                 NotificationHelper.showReminderNotification(
                                     context = context,
-                                    task = task,
-                                    defaultSnoozeMinutes = settings.defaultSnoozeMinutes
+                                    details = details,
+                                    settings = settings,
+                                    silentUpdate = false
                                 )
                                 if (task.soundEnabled && !task.customSoundUri.isNullOrBlank()) {
                                     val voiceIntent = Intent(context, AlarmForegroundService::class.java).apply {

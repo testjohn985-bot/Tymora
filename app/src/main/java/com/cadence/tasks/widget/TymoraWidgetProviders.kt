@@ -12,6 +12,13 @@ open class BaseTymoraWidgetProvider : AppWidgetProvider() {
         TymoraWidgetUpdater.updateAllWidgetsAsync(context)
     }
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        appWidgetIds.forEach { id ->
+            WidgetPreferences.removeConfig(context, id)
+        }
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == TymoraWidgetUpdater.ACTION_REFRESH_WIDGETS ||

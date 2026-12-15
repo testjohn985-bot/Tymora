@@ -8,6 +8,8 @@ import com.cadence.tasks.data.local.PersonEntity
 import com.cadence.tasks.data.local.SubtaskEntity
 import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.model.EventType
+import com.cadence.tasks.data.model.PersistentNotificationBehavior
+import com.cadence.tasks.data.model.PersistentNotificationScope
 import com.cadence.tasks.data.model.Priority
 import com.cadence.tasks.data.model.RecurrenceType
 import com.cadence.tasks.data.model.ReminderMode
@@ -125,7 +127,10 @@ data class BackupPreferences(
     val defaultSoundEnabled: Boolean = true,
     val defaultVibrationEnabled: Boolean = true,
     val defaultAlarmSoundUri: String? = null,
-    val defaultAlarmSoundTitle: String = "System default alarm"
+    val defaultAlarmSoundTitle: String = "System default alarm",
+    val persistentNotificationsEnabled: Boolean = false,
+    val persistentNotificationScope: PersistentNotificationScope = PersistentNotificationScope.ALL_TASKS,
+    val persistentNotificationBehavior: PersistentNotificationBehavior = PersistentNotificationBehavior.STICKY_ONGOING
 )
 
 data class RestoreSummary(
@@ -251,7 +256,10 @@ class BackupManager(
                 defaultSoundEnabled = settings.defaultSoundEnabled,
                 defaultVibrationEnabled = settings.defaultVibrationEnabled,
                 defaultAlarmSoundUri = settings.defaultAlarmSoundUri,
-                defaultAlarmSoundTitle = settings.defaultAlarmSoundTitle
+                defaultAlarmSoundTitle = settings.defaultAlarmSoundTitle,
+                persistentNotificationsEnabled = settings.persistentNotificationsEnabled,
+                persistentNotificationScope = settings.persistentNotificationScope,
+                persistentNotificationBehavior = settings.persistentNotificationBehavior
             )
         )
         return json.encodeToString(payload)
@@ -406,7 +414,10 @@ class BackupManager(
                     defaultSoundEnabled = backup.preferences.defaultSoundEnabled,
                     defaultVibrationEnabled = backup.preferences.defaultVibrationEnabled,
                     defaultAlarmSoundUri = backup.preferences.defaultAlarmSoundUri,
-                    defaultAlarmSoundTitle = backup.preferences.defaultAlarmSoundTitle
+                    defaultAlarmSoundTitle = backup.preferences.defaultAlarmSoundTitle,
+                    persistentNotificationsEnabled = backup.preferences.persistentNotificationsEnabled,
+                    persistentNotificationScope = backup.preferences.persistentNotificationScope,
+                    persistentNotificationBehavior = backup.preferences.persistentNotificationBehavior
                 )
             )
 

@@ -26,7 +26,9 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -53,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import com.cadence.tasks.alarm.NotificationHelper
 import com.cadence.tasks.data.local.CategoryEntity
 import com.cadence.tasks.data.local.VoiceRecordingEntity
+import com.cadence.tasks.data.model.PersistentNotificationBehavior
+import com.cadence.tasks.data.model.PersistentNotificationScope
 import com.cadence.tasks.data.model.ThemeMode
 import com.cadence.tasks.data.preferences.UserSettings
 import com.cadence.tasks.data.repository.VoiceRecordingUsage
@@ -60,6 +64,7 @@ import com.cadence.tasks.ui.components.NewCategoryDialog
 import com.cadence.tasks.ui.components.SoundPickerControl
 import com.cadence.tasks.ui.components.VoiceRecorderSheet
 import com.cadence.tasks.ui.viewmodel.PermissionStatus
+import com.cadence.tasks.widget.TymoraWidgetConfigActivity
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -74,6 +79,9 @@ fun SettingsScreen(
     onDefaultSoundChange: (Boolean) -> Unit,
     onDefaultVibrationChange: (Boolean) -> Unit,
     onDefaultAlarmSoundChange: (String?, String) -> Unit,
+    onPersistentNotificationsChange: (Boolean) -> Unit = {},
+    onPersistentScopeChange: (PersistentNotificationScope) -> Unit = {},
+    onPersistentBehaviorChange: (PersistentNotificationBehavior) -> Unit = {},
     onSaveVoiceRecording: (VoiceRecordingEntity, (VoiceRecordingEntity) -> Unit) -> Unit = { _, _ -> },
     onRenameVoiceRecording: (VoiceRecordingEntity, String) -> Unit = { _, _ -> },
     onCheckVoiceUsage: suspend (VoiceRecordingEntity) -> VoiceRecordingUsage = { VoiceRecordingUsage(0, emptyList()) },
@@ -205,6 +213,120 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Customize Notification Chime in Android")
+                    }
+                }
+            }
+        }
+
+        // Persistent Notifications
+        item {
+            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    "Keep Notifications Until Completed",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "Task notifications stay in your shade when tapped until you mark them Complete or Snooze.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Switch(
+                            checked = settings.persistentNotificationsEnabled,
+                            onCheckedChange = onPersistentNotificationsChange
+                        )
+                    }
+
+                    if (settings.persistentNotificationsEnabled) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text(
+                            text = "Apply to",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PersistentNotificationScope.entries.forEach { scopeOption ->
+                                FilterChip(
+                                    selected = settings.persistentNotificationScope == scopeOption,
+                                    onClick = { onPersistentScopeChange(scopeOption) },
+                                    label = { Text(scopeOption.label) }
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Persistence Style",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PersistentNotificationBehavior.entries.forEach { behavior ->
+                                FilterChip(
+                                    selected = settings.persistentNotificationBehavior == behavior,
+                                    onClick = { onPersistentBehaviorChange(behavior) },
+                                    label = { Text(behavior.label) }
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Note: On Android 14+, the system allows users to swipe away non-alarm notifications even when pinned; dismissing never marks a task completed.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        // Home-Screen Widgets Customization
+        item {
+            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Widgets,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text("Home-Screen Widgets", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text(
+                        text = "Customize what each Tymora widget displays (Tasks, Reminders, Birthdays & Events), theme (Dark, Light, Transparent), and compact or detailed layout.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            context.startActivity(Intent(context, TymoraWidgetConfigActivity::class.java))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Customize Widget Defaults & Placed Widgets")
                     }
                 }
             }

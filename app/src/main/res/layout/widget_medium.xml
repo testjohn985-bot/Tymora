@@ -3,7 +3,7 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_background"
+    android:background="@drawable/widget_bg_dark"
     android:orientation="vertical"
     android:padding="14dp">
 
@@ -15,6 +15,7 @@
         android:orientation="horizontal">
 
         <ImageView
+            android:id="@+id/iv_widget_logo"
             android:layout_width="16dp"
             android:layout_height="16dp"
             android:src="@drawable/ic_notification"
@@ -26,24 +27,35 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="Tymora · Today"
             android:textColor="#F8FAFC"
             android:textSize="13sp"
             android:textStyle="bold" />
 
         <ImageButton
+            android:id="@+id/btn_widget_config"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Customize widget"
+            android:src="@drawable/ic_widget_settings" />
+
+        <ImageButton
             android:id="@+id/btn_widget_add"
             android:layout_width="28dp"
             android:layout_height="28dp"
+            android:layout_marginStart="2dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="Quick Add"
             android:src="@drawable/ic_widget_add" />
 
         <ImageButton
             android:id="@+id/btn_widget_refresh"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:layout_marginStart="4dp"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="2dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="Refresh"
             android:src="@drawable/ic_widget_refresh" />
@@ -56,12 +68,12 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <!-- Task item 1 -->
+        <!-- Item 1 -->
         <LinearLayout
             android:id="@+id/layout_task_1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/widget_card_item"
+            android:background="@drawable/widget_card_dark"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:padding="6dp"
@@ -96,13 +108,13 @@
                 android:textSize="10sp" />
         </LinearLayout>
 
-        <!-- Task item 2 -->
+        <!-- Item 2 -->
         <LinearLayout
             android:id="@+id/layout_task_2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:background="@drawable/widget_card_item"
+            android:background="@drawable/widget_card_dark"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:padding="6dp"
@@ -158,6 +170,6 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="Upcoming: No reminders scheduled"
-        android:textColor="#64748B"
+        android:textColor="#94A3B8"
         android:textSize="10sp" />
 </LinearLayout>
