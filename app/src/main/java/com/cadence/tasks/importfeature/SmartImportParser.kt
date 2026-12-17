@@ -275,7 +275,7 @@ object SmartImportParser {
 
         // Split tabular cells if present
         val cells = working.split("|")
-            .map { it.trim(" ", "-", "–", "—", ":", ",", "•") }
+            .map { it.trim(' ', '-', '–', '—', ':', ',', '•') }
             .filter { it.isNotBlank() }
 
         val rawTitle: String
