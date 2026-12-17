@@ -14,7 +14,10 @@ android {
         applicationId = "com.cadence.tasks"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
+        val ciVersionCode = (project.findProperty("versionCode") as String?)
+            ?.toIntOrNull()
+            ?.coerceAtLeast(2)
+        versionCode = ciVersionCode ?: 2
         versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -23,9 +26,36 @@ android {
         }
     }
 
+    val releaseKeystorePath = System.getenv("TYMORA_KEYSTORE_PATH")
+    val releaseStorePassword = System.getenv("TYMORA_KEYSTORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("TYMORA_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("TYMORA_KEY_PASSWORD")
+    val releaseKeystoreFile = releaseKeystorePath
+        ?.takeIf { it.isNotBlank() }
+        ?.let { java.io.File(it) }
+    val hasReleaseSigning = releaseKeystoreFile?.exists() == true &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
