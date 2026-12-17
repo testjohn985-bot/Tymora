@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -32,7 +34,7 @@ android {
     val releaseKeyPassword = System.getenv("TYMORA_KEY_PASSWORD")
     val releaseKeystoreFile = releaseKeystorePath
         ?.takeIf { it.isNotBlank() }
-        ?.let { java.io.File(it) }
+        ?.let { File(it) }
     val hasReleaseSigning = releaseKeystoreFile?.exists() == true &&
         !releaseStorePassword.isNullOrBlank() &&
         !releaseKeyAlias.isNullOrBlank() &&
