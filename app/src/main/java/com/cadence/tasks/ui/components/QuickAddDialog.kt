@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Schedule
@@ -30,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
@@ -76,7 +78,8 @@ fun QuickAddDialog(
     onDeleteVoiceRecording: ((VoiceRecordingEntity) -> Unit)? = null,
     onDismiss: () -> Unit,
     onSaveTask: (TaskEntity) -> Unit,
-    onSaveEvent: (EventEntity) -> Unit
+    onSaveEvent: (EventEntity) -> Unit,
+    onSmartImportClick: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val zone = remember { ZoneId.systemDefault() }
@@ -224,6 +227,25 @@ fun QuickAddDialog(
                             )
                         }
                     )
+                }
+            }
+
+            if (onSmartImportClick != null) {
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        onSmartImportClick()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DocumentScanner,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Scan Image or Screenshot (Smart Import)")
                 }
             }
 

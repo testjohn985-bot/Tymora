@@ -25,6 +25,10 @@ import com.cadence.tasks.data.model.ReminderMode
 import com.cadence.tasks.data.model.ThemeMode
 import com.cadence.tasks.data.preferences.UserSettings
 import com.cadence.tasks.data.repository.VoiceRecordingUsage
+import com.cadence.tasks.importfeature.SmartImportCandidate
+import com.cadence.tasks.importfeature.SmartImportReminderConfig
+import com.cadence.tasks.importfeature.SmartImportSaver
+import com.cadence.tasks.importfeature.SmartImportSummary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -351,6 +355,18 @@ class MainViewModel(
 
     suspend fun importBackupJson(raw: String, replaceExisting: Boolean): Result<RestoreSummary> =
         backupManager.importJson(raw, replaceExisting)
+
+    suspend fun importSmartItems(
+        candidates: List<SmartImportCandidate>,
+        defaultReminderConfig: SmartImportReminderConfig
+    ): SmartImportSummary {
+        return SmartImportSaver.saveConfirmedItems(
+            candidates = candidates,
+            defaultReminderConfig = defaultReminderConfig,
+            repository = repository,
+            userSettings = preferences.getSettingsOnce()
+        )
+    }
 
     class Factory(
         private val application: Application,

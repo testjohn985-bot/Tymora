@@ -14,8 +14,8 @@ android {
         applicationId = "com.cadence.tasks"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -84,6 +84,9 @@ dependencies {
 
     // Offline JSON backup & restore
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+
+    // On-device OCR (Google ML Kit Text Recognition - 100% offline, no API key)
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

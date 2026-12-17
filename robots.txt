@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://testjohn985-bot.github.io/Tymora/sitemap.xml

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Notifications
@@ -38,6 +39,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -83,7 +85,8 @@ fun PeopleEventsScreen(
     onAddPersonClick: () -> Unit,
     onEditPersonClick: (PersonEntity) -> Unit,
     onAddEventClick: () -> Unit,
-    onEditEventClick: (EventWithPerson) -> Unit
+    onEditEventClick: (EventWithPerson) -> Unit,
+    onSmartImportClick: (() -> Unit)? = null
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
@@ -190,6 +193,15 @@ fun PeopleEventsScreen(
                 singleLine = true,
                 modifier = Modifier.weight(1f)
             )
+
+            if (onSmartImportClick != null) {
+                FilledTonalIconButton(onClick = onSmartImportClick) {
+                    Icon(
+                        imageVector = Icons.Rounded.DocumentScanner,
+                        contentDescription = "Smart Import from image"
+                    )
+                }
+            }
 
             Button(
                 onClick = {

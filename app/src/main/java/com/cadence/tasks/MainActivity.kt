@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -64,6 +65,7 @@ import com.cadence.tasks.ui.screens.MyDayScreen
 import com.cadence.tasks.ui.screens.PeopleEventsScreen
 import com.cadence.tasks.ui.screens.ProgressScreen
 import com.cadence.tasks.ui.screens.SettingsScreen
+import com.cadence.tasks.ui.screens.SmartImportScreen
 import com.cadence.tasks.ui.screens.TasksScreen
 import com.cadence.tasks.ui.theme.CadenceTheme
 import com.cadence.tasks.ui.viewmodel.MainViewModel
@@ -174,6 +176,7 @@ private fun CadenceRoot(
     var showEventEditor by remember { mutableStateOf(false) }
 
     var showQuickAdd by remember { mutableStateOf(false) }
+    var showSmartImport by remember { mutableStateOf(false) }
 
     var pendingRestoreReplace by remember { mutableStateOf(false) }
 
@@ -204,6 +207,7 @@ private fun CadenceRoot(
                 currentTab = AppTab.TASKS
                 tasksSubTabIndex = 0
             }
+            "smart_import" -> showSmartImport = true
         }
         if (launchPayload.openQuickAdd) {
             showQuickAdd = true
@@ -307,7 +311,19 @@ private fun CadenceRoot(
         themeMode = settings.themeMode,
         useDynamicColor = settings.useDynamicColor
     ) {
-        Scaffold(
+        if (showSmartImport) {
+            BackHandler { showSmartImport = false }
+            SmartImportScreen(
+                existingTasks = allTasks,
+                existingEvents = allEvents,
+                existingPeople = allPeople,
+                onClose = { showSmartImport = false },
+                onConfirmImport = { items, defaultReminder ->
+                    viewModel.importSmartItems(items, defaultReminder)
+                }
+            )
+        } else {
+            Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             floatingActionButton = {
                 if (currentTab == AppTab.TASKS || currentTab == AppTab.CALENDAR || currentTab == AppTab.PEOPLE) {
@@ -411,7 +427,8 @@ private fun CadenceRoot(
                                         editingTask = null
                                         editorInitialDate = LocalDate.now()
                                         showEditor = true
-                                    }
+                                    },
+                                    onSmartImportClick = { showSmartImport = true }
                                 )
                             } else {
                                 TasksScreen(
@@ -442,7 +459,8 @@ private fun CadenceRoot(
                                         editingTask = null
                                         editorInitialDate = null
                                         showEditor = true
-                                    }
+                                    },
+                                    onSmartImportClick = { showSmartImport = true }
                                 )
                             }
                         }
@@ -492,7 +510,8 @@ private fun CadenceRoot(
                         onEditEventClick = { item ->
                             editingEvent = item
                             showEventEditor = true
-                        }
+                        },
+                        onSmartImportClick = { showSmartImport = true }
                     )
                     AppTab.PROGRESS -> ProgressScreen(
                         tasks = allTasks,
@@ -529,10 +548,12 @@ private fun CadenceRoot(
                         onImportBackup = { replace ->
                             pendingRestoreReplace = replace
                             importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                        }
+                        },
+                        onOpenSmartImport = { showSmartImport = true }
                     )
                 }
             }
+        }
         }
     }
 
@@ -624,6 +645,10 @@ private fun CadenceRoot(
                 viewModel.saveEvent(event) {
                     showQuickAdd = false
                 }
+            },
+            onSmartImportClick = {
+                showQuickAdd = false
+                showSmartImport = true
             }
         )
     }

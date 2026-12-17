@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Mic
@@ -91,7 +92,8 @@ fun SettingsScreen(
     onSaveCategory: (String, Long, Long) -> Unit,
     onDeleteCategory: (Long) -> Unit,
     onExportBackup: () -> Unit,
-    onImportBackup: (replaceExisting: Boolean) -> Unit
+    onImportBackup: (replaceExisting: Boolean) -> Unit,
+    onOpenSmartImport: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var editingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
@@ -419,6 +421,41 @@ fun SettingsScreen(
                             IconButton(onClick = { onDeleteCategory(cat.id) }) {
                                 Icon(Icons.Rounded.Delete, contentDescription = "Delete category")
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Smart Import (On-device OCR)
+        if (onOpenSmartImport != null) {
+            item {
+                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.DocumentScanner,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text("Smart Import (Offline OCR)", style = MaterialTheme.typography.titleMedium)
+                        }
+                        Text(
+                            text = "Scan schedules, screenshots, notices, birthday lists, or to-do notes directly on your device using Google ML Kit.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = onOpenSmartImport,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Rounded.DocumentScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Scan Image / Smart Import")
                         }
                     }
                 }

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tymora — Offline Task Manager, Smart Import, Reminders & Birthday Planner</title>
+  <meta name="description" content="Tymora v2.0.0 is an offline-first Android planner with on-device Smart Import OCR, My Day Dashboard, persistent notifications, voice alarms, birthdays, events and customisable home-screen widgets. Free, no login and no ads.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#08051d">
+  <link rel="canonical" href="https://testjohn985-bot.github.io/Tymora/">
+  <link rel="icon" type="image/webp" href="assets/tymora-icon.webp">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Tymora v2.0.0 — Remember. Plan. Do.">
+  <meta property="og:description" content="Your offline-first Android companion with Smart Import OCR, My Day Dashboard, persistent reminders, birthdays, events, voice alarms and customisable widgets.">
+  <meta property="og:url" content="https://testjohn985-bot.github.io/Tymora/">
+  <meta property="og:image" content="https://testjohn985-bot.github.io/Tymora/assets/tymora-brand.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    :root{color-scheme:dark;--bg:#08051d;--panel:#11102b;--panel2:#191541;--text:#f7f4ff;--muted:#b6afd5;--purple:#9a62ff;--blue:#426dff;--cyan:#83dfff;--line:rgba(210,195,255,.15)}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 78% 0%,rgba(76,45,205,.27),transparent 38%),var(--bg);color:var(--text);font:16px/1.65 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+    a{color:inherit;text-decoration:none}.wrap{width:min(1140px,calc(100% - 40px));margin:auto}
+    .nav{height:78px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+    .brand{display:flex;gap:11px;align-items:center;font-weight:800;font-size:1.18rem}.brand img{width:42px;height:42px;border-radius:12px;object-fit:cover}
+    .navlinks{display:flex;gap:25px;color:var(--muted);font-size:.92rem}.navlinks a:hover{color:white}
+    .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 19px;border-radius:12px;font-weight:750;background:linear-gradient(110deg,#9d5cff,#435fff);color:white;box-shadow:0 10px 30px #6745ed44;transition:transform .2s,filter .2s}.btn:hover{transform:translateY(-2px);filter:brightness(1.08)}.btn.secondary{background:rgba(255,255,255,.06);border:1px solid var(--line);box-shadow:none}
+    .hero{display:grid;grid-template-columns:1.05fr .95fr;gap:42px;align-items:center;padding:75px 0 70px}.eyebrow{color:var(--cyan);font-weight:750;text-transform:uppercase;letter-spacing:2px;font-size:.75rem}
+    h1{font-size:clamp(2.7rem,6vw,5rem);line-height:1.02;letter-spacing:-3px;margin:16px 0}.gradient{background:linear-gradient(100deg,#e4caff,#8b8aff,#7de4ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+    .lead{color:var(--muted);font-size:1.1rem;max-width:610px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin:27px 0 16px}.tiny{color:#938bb8;font-size:.83rem}
+    .hero-art{position:relative;display:grid;place-items:center;min-height:410px}.hero-art:before{content:"";position:absolute;width:310px;height:310px;border-radius:50%;background:#653cff55;filter:blur(75px)}
+    .brand-art{position:relative;width:min(100%,390px);border-radius:28px;box-shadow:0 25px 90px #0009;border:1px solid #ffffff18}
+    section{padding:70px 0;border-top:1px solid var(--line)}.section-head{text-align:center;max-width:720px;margin:0 auto 34px}.section-head h2{font-size:clamp(2rem,4vw,3rem);line-height:1.12;letter-spacing:-1.2px;margin:10px 0}.section-head p{color:var(--muted)}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card{padding:22px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#171338,#0e0b25)}.ico{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:#8d64ff25;color:#d4c4ff;font-size:1.2rem}.card h3{margin:13px 0 6px}.card p{color:var(--muted);font-size:.93rem;margin:0}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:35px;align-items:center}.split h2{font-size:2.4rem;line-height:1.12;letter-spacing:-1px}.bullets{padding:0;list-style:none}.bullets li{margin:12px 0;color:var(--muted)}.bullets li:before{content:"✓";color:var(--cyan);font-weight:900;margin-right:10px}
+    .callout{border:1px solid #9564ff66;border-radius:24px;padding:36px;background:radial-gradient(circle at 100% 0%,#765be344,transparent 45%),#12102d;text-align:center}.callout h2{font-size:2.2rem;margin:0 0 10px}.callout p{color:var(--muted);max-width:700px;margin:0 auto 23px}
+    .privacy{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}.privacy div{padding:17px;border:1px solid var(--line);border-radius:14px;background:#ffffff08;text-align:center}.privacy strong{display:block;font-size:1.05rem}.privacy span{color:var(--muted);font-size:.85rem}
+    footer{padding:28px 0;color:#938bb8;font-size:.85rem}.foot{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:22px}
+    @media(max-width:800px){.hero,.split{grid-template-columns:1fr}.hero{padding:55px 0 45px;gap:15px}.hero-art{min-height:340px}.brand-art{width:min(78%,360px)}.grid{grid-template-columns:1fr 1fr}.navlinks{display:none}h1{letter-spacing:-2px}}
+    @media(max-width:520px){.grid,.privacy{grid-template-columns:1fr}.wrap{width:min(100% - 30px,1140px)}.nav{height:66px}.hero{padding-top:42px}.section-head{text-align:left}.callout{padding:27px 20px}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context":"https://schema.org",
+    "@type":"SoftwareApplication",
+    "name":"Tymora",
+    "softwareVersion":"2.0.0",
+    "applicationCategory":"ProductivityApplication",
+    "operatingSystem":"Android 8.0 and later",
+    "description":"An offline-first Android task manager and reminder app with on-device Smart Import OCR, My Day Dashboard, persistent notifications, voice alarms, birthdays, important events, customisable home-screen widgets, calendar views and local backups.",
+    "offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},
+    "url":"https://testjohn985-bot.github.io/Tymora/"
+  }
+  </script>
+</head>
+<body>
+<header class="wrap nav">
+  <a class="brand" href="#" aria-label="Tymora home"><img src="assets/tymora-icon.webp" alt="Tymora app icon"><span>Tymora</span></a>
+  <nav class="navlinks" aria-label="Main navigation"><a href="#features">Features</a><a href="#smart-import">Smart Import</a><a href="#birthdays">Birthdays & Events</a><a href="#widgets">Widgets</a><a href="#privacy">Privacy</a></nav>
+  <a class="btn" href="https://github.com/testjohn985-bot/Tymora/releases/latest" target="_blank" rel="noopener">Get v2.0.0 ↗</a>
+</header>
+<main>
+  <div class="wrap hero">
+    <div>
+      <div class="eyebrow">Tymora v2.0.0 · Your personal planning companion</div>
+      <h1>Remember.<br><span class="gradient">Plan. Do.</span></h1>
+      <p class="lead">Meet Tymora — an offline-first Android app with My Day Dashboard, Smart Import image scanning, persistent reminders, voice alarms, birthdays, important events and customisable home-screen widgets.</p>
+      <div class="actions"><a class="btn" href="https://github.com/testjohn985-bot/Tymora/releases/latest" target="_blank" rel="noopener">Download v2.0.0 for Android ↗</a><a class="btn secondary" href="https://github.com/testjohn985-bot/Tymora" target="_blank" rel="noopener">Explore on GitHub</a></div>
+      <div class="tiny">Free · No account required · No ads · 100% offline data &amp; on-device OCR</div>
+    </div>
+    <div class="hero-art"><img class="brand-art" src="assets/tymora-brand.webp" alt="Tymora logo and Remember. Plan. Do. tagline"></div>
+  </div>
+
+  <section id="features"><div class="wrap">
+    <div class="section-head"><div class="eyebrow">One app, many ways to stay organised</div><h2>Make everyday planning feel effortless.</h2><p>Capture plans in seconds, scan schedules directly from images, and stay on track with notifications that never let important tasks slip.</p></div>
+    <div class="grid">
+      <article class="card"><div class="ico">☀</div><h3>My Day Dashboard</h3><p>Start every day with overdue rescheduling, today's reminders &amp; tasks, upcoming birthdays and events, tomorrow's preview and animated completion progress.</p></article>
+      <article class="card"><div class="ico">⚡</div><h3>Global Quick Add</h3><p>Add a task, reminder, event or note in seconds, or launch Smart Import straight from the Quick Add sheet.</p></article>
+      <article class="card"><div class="ico">🔔</div><h3>Intelligent &amp; Persistent Alerts</h3><p>Context-aware notifications for tasks, reminders, birthdays &amp; events with Complete/Snooze actions and optional Keep Until Completed mode.</p></article>
+      <article class="card"><div class="ico">🎙</div><h3>Your voice, your alarm</h3><p>Record personal voice alerts up to 60 seconds, pick MP3s or system tones, and assign them to alarms or reminder notifications.</p></article>
+      <article class="card"><div class="ico">☑</div><h3>Tasks, Checklists &amp; Repeats</h3><p>Organise tasks with subtasks, tags, categories, priority levels and daily, weekly, monthly or custom recurring schedules.</p></article>
+      <article class="card"><div class="ico">▦</div><h3>Calendar &amp; Progress</h3><p>Switch between day, week and month views while tracking completion history, streaks and 7-day activity charts.</p></article>
+    </div>
+  </div></section>
+
+  <section id="smart-import"><div class="wrap split">
+    <div><div class="eyebrow">New in v2.0.0 · 100% On-Device ML Kit OCR</div><h2>Scan any schedule, notice or list in seconds.</h2><p class="lead">Select one or more screenshots or photos — exam timetables, birthday lists, college notices, to-do notes or event schedules — and import them completely offline with zero cloud uploads.</p></div>
+    <div class="card"><ul class="bullets"><li>Auto Detect or route items into Reminders, Tasks, Events, Birthdays or People.</li><li>Review, edit dates, times &amp; details, or add missing items before saving.</li><li>Built-in duplicate detection lets you skip or import overlapping items.</li><li>Choose exact time, 1 day, 2 days, 1 week or custom reminder lead times.</li></ul></div>
+  </div></section>
+
+  <section id="birthdays"><div class="wrap">
+    <div class="section-head"><div class="eyebrow">Don't forget the important dates</div><h2>People, birthdays and life events.</h2><p>Keep meaningful dates and the people connected to them in one place with advance reminders.</p></div>
+    <div class="grid">
+      <article class="card"><div class="ico">🎂</div><h3>Birthday reminders</h3><p>Save birthdays with or without a birth year, see countdowns and turning ages, and handle leap-day birthdays automatically.</p></article>
+      <article class="card"><div class="ico">💜</div><h3>People profiles</h3><p>Keep names, relationship labels, notes, optional photos and gift ideas organised together.</p></article>
+      <article class="card"><div class="ico">✨</div><h3>Important events</h3><p>Track anniversaries, meetings, milestones and special occasions with recurring schedules, linked people and advance alerts.</p></article>
+    </div>
+  </div></section>
+
+  <section id="widgets"><div class="wrap split">
+    <div><div class="eyebrow">Your plans, right on your home screen</div><h2>Customisable widgets. Fewer steps.</h2><p class="lead">Pin Small, Medium or Large home-screen widgets and tailor each widget independently to match your layout and focus.</p></div>
+    <div class="card"><ul class="bullets"><li>Filter each widget by All Items, Tasks, Reminders or Birthdays &amp; Events.</li><li>Switch between Today Only or Upcoming scope and Compact or Detailed style.</li><li>Pick Dark, Light or Transparent themes to blend with your wallpaper.</li><li>Check off tasks or jump into Quick Add right from your home screen.</li></ul></div>
+  </div></section>
+
+  <section id="privacy"><div class="wrap">
+    <div class="section-head"><div class="eyebrow">Your information stays yours</div><h2>Offline-first by design.</h2><p>Tymora stores planner data locally in Room SQLite and runs Smart Import OCR strictly on your phone. Export or restore portable JSON backups anytime.</p></div>
+    <div class="privacy"><div><strong>No account</strong><span>Start using the app without signing in.</span></div><div><strong>No cloud AI or ads</strong><span>On-device OCR and a focused planning experience.</span></div><div><strong>Local data</strong><span>On-device Room database with JSON export and restore.</span></div></div>
+  </div></section>
+
+  <section id="about"><div class="wrap"><div class="callout"><div class="eyebrow">Tymora v2.0.0 for Android</div><h2>Remember. Plan. Do.</h2><p>A native Android app built with Kotlin and Jetpack Compose. Updating from an earlier version preserves all your tasks, people, events, settings and voice recordings.</p><a class="btn" href="https://github.com/testjohn985-bot/Tymora/releases/latest" target="_blank" rel="noopener">Get Tymora v2.0.0 ↗</a></div></div></section>
+</main>
+<footer class="wrap"><div class="foot"><span>© <span id="year">2026</span> Tymora. Remember. Plan. Do.</span><span><a href="https://github.com/testjohn985-bot/Tymora">GitHub</a> · <a href="https://github.com/testjohn985-bot/Tymora/issues">Support & feedback</a></span></div></footer>
+<script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+</body>
+</html>
