@@ -31,10 +31,30 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Build Release APK
+      - name: Prepare Release Signing Keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.TYMORA_KEYSTORE_BASE64 }}
         run: |
-          gradle assembleRelease --no-daemon --stacktrace
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/tymora-release.jks"
+            echo "TYMORA_KEYSTORE_PATH=$RUNNER_TEMP/tymora-release.jks" >> "$GITHUB_ENV"
+            echo "Prepared persistent release signing keystore."
+          else
+            echo "TYMORA_KEYSTORE_BASE64 secret not set; falling back to debug keystore."
+          fi
+
+      - name: Build Release APK
+        env:
+          TYMORA_KEYSTORE_PASSWORD: ${{ secrets.TYMORA_KEYSTORE_PASSWORD }}
+          TYMORA_KEY_ALIAS: ${{ secrets.TYMORA_KEY_ALIAS }}
+          TYMORA_KEY_PASSWORD: ${{ secrets.TYMORA_KEY_PASSWORD }}
+        run: |
+          gradle assembleRelease -PversionCode=${{ github.run_number }} --no-daemon --stacktrace
           cp app/build/outputs/apk/release/app-release.apk Tymora-v2.0.0.apk
+
+      - name: Clean up Signing Keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/tymora-release.jks"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
