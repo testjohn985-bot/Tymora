@@ -18,6 +18,7 @@ import com.cadence.tasks.MainActivity
 import com.cadence.tasks.R
 import com.cadence.tasks.data.local.EventEntity
 import com.cadence.tasks.data.local.PersonEntity
+import com.cadence.tasks.data.local.SavedItemEntity
 import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.local.TaskWithDetails
 import com.cadence.tasks.data.model.PersistentNotificationBehavior
@@ -44,6 +45,8 @@ object NotificationHelper {
     const val CHANNEL_OCCASION_EVENTS = "tymora_events"
 
     const val EXTRA_TASK_ID = "extra_task_id"
+    const val EXTRA_SAVED_ITEM_ID = "extra_saved_item_id"
+    const val EXTRA_LAUNCH_SAVED_URL = "extra_launch_saved_url"
 
     private const val GROUP_TASKS = "com.cadence.tasks.GROUP_TASKS"
     private const val GROUP_REMINDERS = "com.cadence.tasks.GROUP_REMINDERS"
@@ -178,7 +181,8 @@ object NotificationHelper {
         context: Context,
         details: TaskWithDetails,
         settings: UserSettings,
-        silentUpdate: Boolean = false
+        silentUpdate: Boolean = false,
+        linkedSavedItem: SavedItemEntity? = null
     ) {
         if (!hasNotificationPermission(context)) return
 
@@ -193,6 +197,10 @@ object NotificationHelper {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(MainActivity.EXTRA_OPEN_TASK_ID, taskId)
             putExtra(EXTRA_TASK_ID, taskId)
+            linkedSavedItem?.let {
+                putExtra(EXTRA_SAVED_ITEM_ID, it.id)
+                putExtra(EXTRA_LAUNCH_SAVED_URL, false)
+            }
         }
         val contentPendingIntent = PendingIntent.getActivity(
             context,
@@ -247,7 +255,11 @@ object NotificationHelper {
             "Scheduled reminder"
         }
 
-        val typeLabel = if (generalReminder) "General Reminder" else "Task Reminder"
+        val typeLabel = when {
+            linkedSavedItem != null -> "Saved ${linkedSavedItem.contentType.label}"
+            generalReminder -> "General Reminder"
+            else -> "Task Reminder"
+        }
         val subText = buildString {
             append(typeLabel)
             details.category?.let { append(" · ${it.name}") }
@@ -274,7 +286,21 @@ object NotificationHelper {
             }
         }
 
-        val notification = NotificationCompat.Builder(context, channelId)
+        val openSavedPendingIntent = linkedSavedItem?.let { saved ->
+            val savedIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_SAVED_ITEM_ID, saved.id)
+                putExtra(EXTRA_LAUNCH_SAVED_URL, saved.url.isNotBlank())
+            }
+            PendingIntent.getActivity(
+                context,
+                (taskId * 10 + 9).toInt(),
+                savedIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setSubText(subText)
             .setContentTitle(task.title)
@@ -297,10 +323,15 @@ object NotificationHelper {
             .setContentIntent(contentPendingIntent)
             .addAction(0, "Complete", completePendingIntent)
             .addAction(0, "Snooze ${settings.defaultSnoozeMinutes}m", snoozePendingIntent)
-            .addAction(0, "Open", contentPendingIntent)
-            .build()
 
-        NotificationManagerCompat.from(context).notify(notifId, notification)
+        if (openSavedPendingIntent != null && linkedSavedItem != null) {
+            val actionLabel = if (linkedSavedItem.url.isNotBlank()) "Open Link" else "Open Saved"
+            builder.addAction(0, actionLabel, openSavedPendingIntent)
+        } else {
+            builder.addAction(0, "Open", contentPendingIntent)
+        }
+
+        NotificationManagerCompat.from(context).notify(notifId, builder.build())
     }
 
     fun showReminderNotification(
@@ -319,7 +350,8 @@ object NotificationHelper {
     fun syncActiveTaskNotification(
         context: Context,
         details: TaskWithDetails,
-        settings: UserSettings
+        settings: UserSettings,
+        linkedSavedItem: SavedItemEntity? = null
     ) {
         if (!isTaskNotificationActive(context, details.task.id)) return
         val task = details.task
@@ -337,7 +369,8 @@ object NotificationHelper {
                 context = context,
                 details = details,
                 settings = settings,
-                silentUpdate = true
+                silentUpdate = true,
+                linkedSavedItem = linkedSavedItem
             )
         }
     }
@@ -345,7 +378,8 @@ object NotificationHelper {
     fun restorePersistentNotificationsOnBoot(
         context: Context,
         tasks: List<TaskWithDetails>,
-        settings: UserSettings
+        settings: UserSettings,
+        savedItemsByTaskId: Map<Long, SavedItemEntity> = emptyMap()
     ) {
         if (!settings.persistentNotificationsEnabled || !hasNotificationPermission(context)) return
         val now = System.currentTimeMillis()
@@ -357,7 +391,8 @@ object NotificationHelper {
                     context = context,
                     details = details,
                     settings = settings,
-                    silentUpdate = true
+                    silentUpdate = true,
+                    linkedSavedItem = savedItemsByTaskId[task.id]
                 )
             }
         }

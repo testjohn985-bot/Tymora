@@ -17,10 +17,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Send
@@ -49,9 +50,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cadence.tasks.data.local.CategoryEntity
 import com.cadence.tasks.data.local.EventEntity
+import com.cadence.tasks.data.local.IdeaMemoryEntity
 import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.local.VoiceRecordingEntity
 import com.cadence.tasks.data.model.EventType
+import com.cadence.tasks.data.model.IdeaCategory
 import com.cadence.tasks.data.model.Priority
 import com.cadence.tasks.data.model.ReminderMode
 import com.cadence.tasks.data.repository.VoiceRecordingUsage
@@ -64,7 +67,7 @@ enum class QuickAddMode(val label: String) {
     TASK("Task"),
     REMINDER("Reminder"),
     EVENT("Event"),
-    NOTE("Note")
+    IDEA("Idea")
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -79,6 +82,8 @@ fun QuickAddDialog(
     onDismiss: () -> Unit,
     onSaveTask: (TaskEntity) -> Unit,
     onSaveEvent: (EventEntity) -> Unit,
+    onSaveIdea: ((IdeaMemoryEntity) -> Unit)? = null,
+    onSaveAnythingClick: (() -> Unit)? = null,
     onSmartImportClick: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -102,6 +107,9 @@ fun QuickAddDialog(
 
     // Event specific
     var eventType by remember { mutableStateOf(EventType.SPECIAL_OCCASION) }
+
+    // Idea specific
+    var ideaCategory by remember { mutableStateOf(IdeaCategory.IDEA) }
 
     var isError by remember { mutableStateOf(false) }
 
@@ -173,16 +181,27 @@ fun QuickAddDialog(
                 )
                 onSaveEvent(event)
             }
-            QuickAddMode.NOTE -> {
-                val noteTask = TaskEntity(
-                    title = trimmed,
-                    notes = notes.trim(),
-                    dueAtMillis = null,
-                    reminderMode = ReminderMode.NONE,
-                    priority = Priority.LOW,
-                    tagsCsv = "Note"
-                )
-                onSaveTask(noteTask)
+            QuickAddMode.IDEA -> {
+                if (onSaveIdea != null) {
+                    onSaveIdea(
+                        IdeaMemoryEntity(
+                            title = trimmed,
+                            content = notes.trim(),
+                            entryType = ideaCategory,
+                            folderName = "General"
+                        )
+                    )
+                } else {
+                    val noteTask = TaskEntity(
+                        title = trimmed,
+                        notes = notes.trim(),
+                        dueAtMillis = null,
+                        reminderMode = ReminderMode.NONE,
+                        priority = Priority.LOW,
+                        tagsCsv = "Note"
+                    )
+                    onSaveTask(noteTask)
+                }
             }
         }
         onDismiss()
@@ -214,38 +233,55 @@ fun QuickAddDialog(
                             }
                         },
                         text = { Text(mode.label) },
-                        icon = {
-                            Icon(
-                                imageVector = when (mode) {
-                                    QuickAddMode.TASK -> Icons.Rounded.CheckCircle
-                                    QuickAddMode.REMINDER -> Icons.Rounded.Alarm
-                                    QuickAddMode.EVENT -> Icons.Rounded.Event
-                                    QuickAddMode.NOTE -> Icons.Rounded.Description
-                                },
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
+                                icon = {
+                                    Icon(
+                                        imageVector = when (mode) {
+                                            QuickAddMode.TASK -> Icons.Rounded.CheckCircle
+                                            QuickAddMode.REMINDER -> Icons.Rounded.Alarm
+                                            QuickAddMode.EVENT -> Icons.Rounded.Event
+                                            QuickAddMode.IDEA -> Icons.Rounded.Lightbulb
+                                        },
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                     )
                 }
             }
 
-            if (onSmartImportClick != null) {
-                OutlinedButton(
-                    onClick = {
-                        onDismiss()
-                        onSmartImportClick()
-                    },
+            if (onSmartImportClick != null || onSaveAnythingClick != null) {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.DocumentScanner,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Scan Image or Screenshot (Smart Import)")
+                    if (onSaveAnythingClick != null) {
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                onSaveAnythingClick()
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Rounded.Bookmarks, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Save Link / Media", maxLines = 1)
+                        }
+                    }
+                    if (onSmartImportClick != null) {
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                onSmartImportClick()
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Rounded.DocumentScanner, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Smart Import", maxLines = 1)
+                        }
+                    }
                 }
             }
 
@@ -262,7 +298,7 @@ fun QuickAddDialog(
                             QuickAddMode.TASK -> "Task Title *"
                             QuickAddMode.REMINDER -> "What to remind you of? *"
                             QuickAddMode.EVENT -> "Event or Occasion *"
-                            QuickAddMode.NOTE -> "Note Title or Thought *"
+                            QuickAddMode.IDEA -> "Idea or Memory Title *"
                         }
                     )
                 },
@@ -272,7 +308,7 @@ fun QuickAddDialog(
                             QuickAddMode.TASK -> "e.g. Finish chemistry assignment"
                             QuickAddMode.REMINDER -> "e.g. Call dentist to confirm visit"
                             QuickAddMode.EVENT -> "e.g. Team dinner at Italian bistro"
-                            QuickAddMode.NOTE -> "e.g. Ideas for vacation trip"
+                            QuickAddMode.IDEA -> "e.g. Business idea or locker code"
                         }
                     )
                 },
@@ -422,12 +458,21 @@ fun QuickAddDialog(
                     }
                 }
 
-                QuickAddMode.NOTE -> {
+                QuickAddMode.IDEA -> {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IdeaCategory.entries.forEach { cat ->
+                            FilterChip(
+                                selected = ideaCategory == cat,
+                                onClick = { ideaCategory = cat },
+                                label = { Text(cat.label) }
+                            )
+                        }
+                    }
                     OutlinedTextField(
                         value = notes,
                         onValueChange = { notes = it },
-                        label = { Text("Note Content / Details") },
-                        placeholder = { Text("Write down your thought, list, or memo...") },
+                        label = { Text("Details / Thought") },
+                        placeholder = { Text("Write freely—saved to Ideas & Memory with no alerts...") },
                         maxLines = 4,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -435,7 +480,7 @@ fun QuickAddDialog(
             }
 
             // Optional Details expansion for Task/Reminder/Event
-            if (selectedMode != QuickAddMode.NOTE) {
+            if (selectedMode != QuickAddMode.IDEA) {
                 if (!showMoreOptions) {
                     androidx.compose.material3.TextButton(
                         onClick = { showMoreOptions = true }

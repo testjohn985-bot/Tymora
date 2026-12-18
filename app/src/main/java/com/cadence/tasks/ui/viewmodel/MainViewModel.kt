@@ -12,16 +12,20 @@ import com.cadence.tasks.data.local.CategoryEntity
 import com.cadence.tasks.data.local.CompletionHistoryEntity
 import com.cadence.tasks.data.local.EventEntity
 import com.cadence.tasks.data.local.EventWithPerson
+import com.cadence.tasks.data.local.IdeaMemoryEntity
 import com.cadence.tasks.data.local.PersonEntity
+import com.cadence.tasks.data.local.SavedItemEntity
 import com.cadence.tasks.data.local.SubtaskEntity
 import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.local.TaskWithDetails
 import com.cadence.tasks.data.local.VoiceRecordingEntity
+import com.cadence.tasks.data.model.IdeaCategory
 import com.cadence.tasks.data.model.PersistentNotificationBehavior
 import com.cadence.tasks.data.model.PersistentNotificationScope
 import com.cadence.tasks.data.model.Priority
 import com.cadence.tasks.data.model.RecurrenceType
 import com.cadence.tasks.data.model.ReminderMode
+import com.cadence.tasks.data.model.SavedContentType
 import com.cadence.tasks.data.model.ThemeMode
 import com.cadence.tasks.data.preferences.UserSettings
 import com.cadence.tasks.data.repository.VoiceRecordingUsage
@@ -62,6 +66,23 @@ data class TaskFilterState(
     val tag: String? = null
 )
 
+data class IdeasFilterState(
+    val searchQuery: String = "",
+    val entryType: IdeaCategory? = null,
+    val folderName: String? = null,
+    val tag: String? = null,
+    val pinnedOnly: Boolean = false
+)
+
+data class SavedFilterState(
+    val searchQuery: String = "",
+    val contentType: SavedContentType? = null,
+    val categoryName: String? = null,
+    val tag: String? = null,
+    val pinnedOnly: Boolean = false,
+    val unviewedOnly: Boolean = false
+)
+
 class MainViewModel(
     private val app: Application,
     private val container: AppContainer
@@ -89,11 +110,23 @@ class MainViewModel(
     val voiceRecordings: StateFlow<List<VoiceRecordingEntity>> = repository.voiceRecordingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val allIdeas: StateFlow<List<IdeaMemoryEntity>> = repository.ideasFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allSavedItems: StateFlow<List<SavedItemEntity>> = repository.savedItemsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val settings: StateFlow<UserSettings> = preferences.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
 
     private val _filterState = MutableStateFlow(TaskFilterState())
     val filterState: StateFlow<TaskFilterState> = _filterState
+
+    private val _ideasFilterState = MutableStateFlow(IdeasFilterState())
+    val ideasFilterState: StateFlow<IdeasFilterState> = _ideasFilterState
+
+    private val _savedFilterState = MutableStateFlow(SavedFilterState())
+    val savedFilterState: StateFlow<SavedFilterState> = _savedFilterState
 
     private val _permissionStatus = MutableStateFlow(readPermissions())
     val permissionStatus: StateFlow<PermissionStatus> = _permissionStatus
@@ -133,6 +166,45 @@ class MainViewModel(
             val matchesTag = filter.tag == null || t.tagList().any { it.equals(filter.tag, ignoreCase = true) }
 
             matchesQuery && matchesQuickFilter && matchesCategory && matchesPriority && matchesMode && matchesTag
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val filteredIdeas: StateFlow<List<IdeaMemoryEntity>> = combine(allIdeas, _ideasFilterState) { ideas, filter ->
+        val q = filter.searchQuery.trim().lowercase()
+        ideas.filter { idea ->
+            val matchesQuery = if (q.isEmpty()) true else {
+                idea.title.lowercase().contains(q) ||
+                    idea.content.lowercase().contains(q) ||
+                    idea.folderName.lowercase().contains(q) ||
+                    idea.tagsCsv.lowercase().contains(q) ||
+                    idea.entryType.label.lowercase().contains(q)
+            }
+            val matchesType = filter.entryType == null || idea.entryType == filter.entryType
+            val matchesFolder = filter.folderName == null || idea.folderName.equals(filter.folderName, ignoreCase = true)
+            val matchesTag = filter.tag == null || idea.tagList().any { it.equals(filter.tag, ignoreCase = true) }
+            val matchesPin = !filter.pinnedOnly || idea.isPinned
+            matchesQuery && matchesType && matchesFolder && matchesTag && matchesPin
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val filteredSavedItems: StateFlow<List<SavedItemEntity>> = combine(allSavedItems, _savedFilterState) { items, filter ->
+        val q = filter.searchQuery.trim().lowercase()
+        items.filter { item ->
+            val matchesQuery = if (q.isEmpty()) true else {
+                item.title.lowercase().contains(q) ||
+                    item.url.lowercase().contains(q) ||
+                    item.note.lowercase().contains(q) ||
+                    item.sharedText.lowercase().contains(q) ||
+                    item.categoryName.lowercase().contains(q) ||
+                    item.tagsCsv.lowercase().contains(q) ||
+                    item.contentType.label.lowercase().contains(q)
+            }
+            val matchesType = filter.contentType == null || item.contentType == filter.contentType
+            val matchesCategory = filter.categoryName == null || item.categoryName.equals(filter.categoryName, ignoreCase = true)
+            val matchesTag = filter.tag == null || item.tagList().any { it.equals(filter.tag, ignoreCase = true) }
+            val matchesPin = !filter.pinnedOnly || item.isPinned
+            val matchesViewed = !filter.unviewedOnly || !item.isViewed
+            matchesQuery && matchesType && matchesCategory && matchesTag && matchesPin && matchesViewed
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -366,6 +438,153 @@ class MainViewModel(
             repository = repository,
             userSettings = preferences.getSettingsOnce()
         )
+    }
+
+    // =========================================================================
+    // Ideas & Memory
+    // =========================================================================
+
+    fun updateIdeasSearchQuery(query: String) {
+        _ideasFilterState.value = _ideasFilterState.value.copy(searchQuery = query)
+    }
+
+    fun updateIdeasEntryType(type: IdeaCategory?) {
+        _ideasFilterState.value = _ideasFilterState.value.copy(entryType = type)
+    }
+
+    fun updateIdeasFolder(folder: String?) {
+        _ideasFilterState.value = _ideasFilterState.value.copy(folderName = folder)
+    }
+
+    fun updateIdeasTag(tag: String?) {
+        _ideasFilterState.value = _ideasFilterState.value.copy(tag = tag)
+    }
+
+    fun toggleIdeasPinnedOnly() {
+        _ideasFilterState.value = _ideasFilterState.value.copy(pinnedOnly = !_ideasFilterState.value.pinnedOnly)
+    }
+
+    fun clearIdeasFilters() {
+        _ideasFilterState.value = IdeasFilterState()
+    }
+
+    fun saveIdea(idea: IdeaMemoryEntity, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.saveIdea(idea)
+            onDone()
+        }
+    }
+
+    fun toggleIdeaPinned(idea: IdeaMemoryEntity) {
+        viewModelScope.launch { repository.toggleIdeaPinned(idea) }
+    }
+
+    fun deleteIdea(ideaId: Long) {
+        viewModelScope.launch { repository.deleteIdea(ideaId) }
+    }
+
+    // =========================================================================
+    // Save Anything
+    // =========================================================================
+
+    fun updateSavedSearchQuery(query: String) {
+        _savedFilterState.value = _savedFilterState.value.copy(searchQuery = query)
+    }
+
+    fun updateSavedContentType(type: SavedContentType?) {
+        _savedFilterState.value = _savedFilterState.value.copy(contentType = type)
+    }
+
+    fun updateSavedCategory(category: String?) {
+        _savedFilterState.value = _savedFilterState.value.copy(categoryName = category)
+    }
+
+    fun updateSavedTag(tag: String?) {
+        _savedFilterState.value = _savedFilterState.value.copy(tag = tag)
+    }
+
+    fun toggleSavedPinnedOnly() {
+        _savedFilterState.value = _savedFilterState.value.copy(pinnedOnly = !_savedFilterState.value.pinnedOnly)
+    }
+
+    fun toggleSavedUnviewedOnly() {
+        _savedFilterState.value = _savedFilterState.value.copy(unviewedOnly = !_savedFilterState.value.unviewedOnly)
+    }
+
+    fun clearSavedFilters() {
+        _savedFilterState.value = SavedFilterState()
+    }
+
+    fun saveSavedItem(
+        item: SavedItemEntity,
+        reminderAtMillis: Long?,
+        reminderMode: ReminderMode,
+        soundEnabled: Boolean,
+        vibrationEnabled: Boolean,
+        onDone: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            repository.saveSavedItemWithOptionalReminder(
+                item = item,
+                reminderAtMillis = reminderAtMillis,
+                reminderMode = reminderMode,
+                soundEnabled = soundEnabled,
+                vibrationEnabled = vibrationEnabled
+            )
+            onDone()
+        }
+    }
+
+    fun cancelSavedItemReminder(item: SavedItemEntity, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.cancelSavedItemReminder(item)
+            onDone()
+        }
+    }
+
+    fun toggleSavedItemPinned(item: SavedItemEntity) {
+        viewModelScope.launch { repository.toggleSavedItemPinned(item) }
+    }
+
+    fun toggleSavedItemViewed(item: SavedItemEntity) {
+        viewModelScope.launch { repository.toggleSavedItemViewed(item) }
+    }
+
+    fun deleteSavedItem(item: SavedItemEntity, deleteLinkedReminder: Boolean, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.deleteSavedItem(item, deleteLinkedReminder)
+            onDone()
+        }
+    }
+
+    fun copySavedItemToIdea(
+        item: SavedItemEntity,
+        removeFromSaved: Boolean = false,
+        deleteLinkedReminder: Boolean = false,
+        onDone: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            repository.copySavedItemToIdea(
+                item = item,
+                removeFromSaved = removeFromSaved,
+                deleteLinkedReminder = deleteLinkedReminder
+            )
+            onDone()
+        }
+    }
+
+    fun copyIdeaToSavedItem(
+        idea: IdeaMemoryEntity,
+        removeFromIdeas: Boolean = false,
+        onDone: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            repository.copyIdeaToSavedItem(
+                idea = idea,
+                removeFromIdeas = removeFromIdeas
+            )
+            onDone()
+        }
     }
 
     class Factory(

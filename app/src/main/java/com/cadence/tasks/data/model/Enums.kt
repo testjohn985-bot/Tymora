@@ -80,3 +80,24 @@ enum class WidgetLayoutDensity(val label: String) {
     COMPACT("Compact")
 }
 
+@Serializable
+enum class IdeaCategory(val label: String) {
+    IDEA("Idea"),
+    NOTE("Personal Note"),
+    IMPORTANT_INFO("Important Info"),
+    REMEMBER("To Remember"),
+    PLAN("Future Plan"),
+    THOUGHT("Random Thought")
+}
+
+@Serializable
+enum class SavedContentType(val label: String) {
+    YOUTUBE("YouTube"),
+    INSTAGRAM("Instagram"),
+    WEBSITE("Website"),
+    IMAGE("Image"),
+    TEXT("Text"),
+    QUOTE("Quote"),
+    NOTE("Note"),
+    OTHER("Other")
+}

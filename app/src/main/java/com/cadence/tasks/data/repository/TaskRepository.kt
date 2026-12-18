@@ -11,11 +11,18 @@ import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.local.TaskWithDetails
 import com.cadence.tasks.data.local.EventEntity
 import com.cadence.tasks.data.local.EventWithPerson
+import com.cadence.tasks.data.local.IdeaMemoryEntity
 import com.cadence.tasks.data.local.PersonEntity
+import com.cadence.tasks.data.local.SavedItemEntity
 import com.cadence.tasks.data.local.VoiceRecordingEntity
+import com.cadence.tasks.data.model.IdeaCategory
+import com.cadence.tasks.data.model.Priority
 import com.cadence.tasks.data.model.RecurrenceType
+import com.cadence.tasks.data.model.ReminderMode
+import com.cadence.tasks.data.model.SavedContentType
 import com.cadence.tasks.data.preferences.UserPreferencesRepository
 import com.cadence.tasks.domain.RecurrenceCalculator
+import com.cadence.tasks.domain.SaveAnythingParser
 import kotlinx.coroutines.flow.Flow
 import java.io.File
 import java.time.Instant
@@ -40,6 +47,8 @@ class TaskRepository(
     val peopleFlow: Flow<List<PersonEntity>> = dao.observeAllPeople()
     val eventsFlow: Flow<List<EventWithPerson>> = dao.observeAllEventsWithPerson()
     val voiceRecordingsFlow: Flow<List<VoiceRecordingEntity>> = dao.observeAllVoiceRecordings()
+    val ideasFlow: Flow<List<IdeaMemoryEntity>> = dao.observeAllIdeas()
+    val savedItemsFlow: Flow<List<SavedItemEntity>> = dao.observeAllSavedItems()
 
     fun observeTask(taskId: Long): Flow<TaskWithDetails?> = dao.observeTaskWithDetails(taskId)
 
@@ -67,7 +76,8 @@ class TaskRepository(
         alarmScheduler.scheduleTask(finalTask)
         val settings = preferences.getSettingsOnce()
         dao.getTaskWithDetailsById(savedId)?.let { details ->
-            NotificationHelper.syncActiveTaskNotification(context, details, settings)
+            val linkedSaved = dao.getSavedItemByLinkedTaskId(savedId)
+            NotificationHelper.syncActiveTaskNotification(context, details, settings, linkedSaved)
         }
         notifyWidgetsChanged()
         return savedId
@@ -84,7 +94,8 @@ class TaskRepository(
         dao.updateSubtask(subtask.copy(isDone = !subtask.isDone))
         val settings = preferences.getSettingsOnce()
         dao.getTaskWithDetailsById(subtask.taskId)?.let { details ->
-            NotificationHelper.syncActiveTaskNotification(context, details, settings)
+            val linkedSaved = dao.getSavedItemByLinkedTaskId(subtask.taskId)
+            NotificationHelper.syncActiveTaskNotification(context, details, settings, linkedSaved)
         }
     }
 
@@ -207,8 +218,16 @@ class TaskRepository(
     suspend fun resyncActiveNotifications() {
         val settings = preferences.getSettingsOnce()
         val allDetails = dao.getAllTasksWithDetailsOnce()
+        val savedByTask = dao.getAllSavedItemsOnce()
+            .mapNotNull { item -> item.linkedTaskId?.let { it to item } }
+            .toMap()
         allDetails.forEach { details ->
-            NotificationHelper.syncActiveTaskNotification(context, details, settings)
+            NotificationHelper.syncActiveTaskNotification(
+                context = context,
+                details = details,
+                settings = settings,
+                linkedSavedItem = savedByTask[details.task.id]
+            )
         }
     }
 
@@ -363,9 +382,223 @@ class TaskRepository(
         val allEvents = dao.getAllEventsOnce()
         alarmScheduler.rescheduleAll(activeTasks, allPeople, allEvents)
         val allTaskDetails = dao.getAllTasksWithDetailsOnce()
+        val savedByTask = dao.getAllSavedItemsOnce()
+            .mapNotNull { item -> item.linkedTaskId?.let { it to item } }
+            .toMap()
         val settings = preferences.getSettingsOnce()
-        NotificationHelper.restorePersistentNotificationsOnBoot(context, allTaskDetails, settings)
+        NotificationHelper.restorePersistentNotificationsOnBoot(context, allTaskDetails, settings, savedByTask)
         notifyWidgetsChanged()
+    }
+
+    // =========================================================================
+    // Ideas & Memory (Personal Knowledge Space — never creates reminders/alarms)
+    // =========================================================================
+
+    suspend fun saveIdea(idea: IdeaMemoryEntity): Long {
+        val now = System.currentTimeMillis()
+        val normalized = idea.copy(
+            title = idea.title.trim(),
+            content = idea.content.trim(),
+            folderName = idea.folderName.trim().ifBlank { "General" },
+            createdAtMillis = if (idea.id == 0L) now else idea.createdAtMillis,
+            updatedAtMillis = now
+        )
+        return if (normalized.id == 0L) {
+            dao.insertIdea(normalized)
+        } else {
+            dao.updateIdea(normalized)
+            normalized.id
+        }
+    }
+
+    suspend fun toggleIdeaPinned(idea: IdeaMemoryEntity) {
+        dao.updateIdea(idea.copy(isPinned = !idea.isPinned, updatedAtMillis = System.currentTimeMillis()))
+    }
+
+    suspend fun deleteIdea(ideaId: Long) {
+        dao.deleteIdeaById(ideaId)
+    }
+
+    // =========================================================================
+    // Save Anything (Universal Save Library + Optional Linked Reminders)
+    // =========================================================================
+
+    suspend fun getSavedItemById(itemId: Long): SavedItemEntity? = dao.getSavedItemById(itemId)
+
+    suspend fun getSavedItemByLinkedTaskId(taskId: Long): SavedItemEntity? =
+        dao.getSavedItemByLinkedTaskId(taskId)
+
+    suspend fun saveSavedItemWithOptionalReminder(
+        item: SavedItemEntity,
+        reminderAtMillis: Long?,
+        reminderMode: ReminderMode,
+        soundEnabled: Boolean,
+        vibrationEnabled: Boolean
+    ): Long {
+        val now = System.currentTimeMillis()
+        val wantsReminder = reminderAtMillis != null && reminderMode != ReminderMode.NONE
+
+        val newLinkedTaskId: Long? = if (wantsReminder) {
+            val existingTask = item.linkedTaskId?.let { dao.getTaskWithDetailsById(it)?.task }
+            val reminderNotes = buildString {
+                if (item.url.isNotBlank()) append(item.url.trim())
+                if (item.note.isNotBlank()) {
+                    if (isNotEmpty()) append("\n")
+                    append(item.note.trim())
+                } else if (item.sharedText.isNotBlank() && isEmpty()) {
+                    append(item.sharedText.trim())
+                }
+            }
+            val task = TaskEntity(
+                id = existingTask?.id ?: 0L,
+                title = item.title.trim().ifBlank { "Saved Item" },
+                notes = reminderNotes,
+                dueAtMillis = reminderAtMillis,
+                reminderMode = reminderMode,
+                soundEnabled = soundEnabled,
+                vibrationEnabled = vibrationEnabled,
+                customSoundUri = existingTask?.customSoundUri,
+                customSoundTitle = existingTask?.customSoundTitle,
+                priority = existingTask?.priority ?: Priority.MEDIUM,
+                tagsCsv = "Saved,Reminder",
+                isCompleted = false,
+                completedAtMillis = null,
+                snoozedUntilMillis = null,
+                createdAtMillis = existingTask?.createdAtMillis ?: now,
+                updatedAtMillis = now
+            )
+            saveTask(task, emptyList())
+        } else {
+            item.linkedTaskId?.let { oldTaskId ->
+                deleteTask(oldTaskId)
+            }
+            null
+        }
+
+        val normalized = item.copy(
+            title = item.title.trim().ifBlank { SaveAnythingParser.fallbackTitle(item.url, item.contentType) },
+            url = item.url.trim(),
+            note = item.note.trim(),
+            sharedText = item.sharedText.trim(),
+            categoryName = item.categoryName.trim().ifBlank { "General" },
+            linkedTaskId = newLinkedTaskId,
+            createdAtMillis = if (item.id == 0L) now else item.createdAtMillis,
+            updatedAtMillis = now
+        )
+
+        return if (normalized.id == 0L) {
+            dao.insertSavedItem(normalized)
+        } else {
+            dao.updateSavedItem(normalized)
+            normalized.id
+        }
+    }
+
+    suspend fun cancelSavedItemReminder(item: SavedItemEntity) {
+        item.linkedTaskId?.let { taskId ->
+            deleteTask(taskId)
+        }
+        dao.updateSavedItem(
+            item.copy(
+                linkedTaskId = null,
+                updatedAtMillis = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun toggleSavedItemPinned(item: SavedItemEntity) {
+        dao.updateSavedItem(item.copy(isPinned = !item.isPinned, updatedAtMillis = System.currentTimeMillis()))
+    }
+
+    suspend fun toggleSavedItemViewed(item: SavedItemEntity) {
+        dao.updateSavedItem(item.copy(isViewed = !item.isViewed, updatedAtMillis = System.currentTimeMillis()))
+    }
+
+    suspend fun deleteSavedItem(item: SavedItemEntity, deleteLinkedReminder: Boolean) {
+        if (deleteLinkedReminder && item.linkedTaskId != null) {
+            deleteTask(item.linkedTaskId)
+        }
+        dao.deleteSavedItemById(item.id)
+        item.thumbnailPath?.let { path ->
+            runCatching {
+                val file = File(path)
+                val mediaDir = File(context.filesDir, "saved_media")
+                if (file.exists() && file.canonicalPath.startsWith(mediaDir.canonicalPath)) {
+                    file.delete()
+                }
+            }
+        }
+    }
+
+    suspend fun copySavedItemToIdea(
+        item: SavedItemEntity,
+        removeFromSaved: Boolean = false,
+        deleteLinkedReminder: Boolean = false
+    ): Long {
+        val now = System.currentTimeMillis()
+        val combinedContent = buildString {
+            if (item.url.isNotBlank()) append(item.url.trim())
+            if (item.note.isNotBlank()) {
+                if (isNotEmpty()) append("\n\n")
+                append(item.note.trim())
+            }
+            if (item.sharedText.isNotBlank() && item.sharedText.trim() != item.note.trim()) {
+                if (isNotEmpty()) append("\n\n")
+                append(item.sharedText.trim())
+            }
+        }
+        val ideaId = dao.insertIdea(
+            IdeaMemoryEntity(
+                title = item.title.trim(),
+                content = combinedContent,
+                entryType = when (item.contentType) {
+                    SavedContentType.QUOTE, SavedContentType.TEXT -> IdeaCategory.REMEMBER
+                    SavedContentType.NOTE -> IdeaCategory.NOTE
+                    else -> IdeaCategory.IDEA
+                },
+                folderName = item.categoryName.ifBlank { "General" },
+                tagsCsv = item.tagsCsv,
+                isPinned = false,
+                sourceSavedItemId = item.id,
+                createdAtMillis = now,
+                updatedAtMillis = now
+            )
+        )
+        if (removeFromSaved) {
+            deleteSavedItem(item, deleteLinkedReminder = deleteLinkedReminder)
+        }
+        return ideaId
+    }
+
+    suspend fun copyIdeaToSavedItem(
+        idea: IdeaMemoryEntity,
+        removeFromIdeas: Boolean = false
+    ): Long {
+        val now = System.currentTimeMillis()
+        val parsed = SaveAnythingParser.parseTextOrUrl(
+            subject = idea.title,
+            rawText = idea.content
+        )
+        val savedId = dao.insertSavedItem(
+            SavedItemEntity(
+                title = idea.title.trim(),
+                url = parsed.url,
+                note = parsed.note.ifBlank { idea.content.trim() },
+                sharedText = "",
+                contentType = if (parsed.url.isNotBlank()) parsed.contentType else SavedContentType.NOTE,
+                categoryName = idea.folderName.ifBlank { "General" },
+                tagsCsv = idea.tagsCsv,
+                isPinned = false,
+                isViewed = false,
+                linkedTaskId = null,
+                createdAtMillis = now,
+                updatedAtMillis = now
+            )
+        )
+        if (removeFromIdeas) {
+            dao.deleteIdeaById(idea.id)
+        }
+        return savedId
     }
 
     private fun notifyWidgetsChanged() {

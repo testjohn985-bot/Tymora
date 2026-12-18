@@ -19,9 +19,11 @@ import kotlinx.coroutines.launch
         CompletionHistoryEntity::class,
         PersonEntity::class,
         EventEntity::class,
-        VoiceRecordingEntity::class
+        VoiceRecordingEntity::class,
+        IdeaMemoryEntity::class,
+        SavedItemEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -103,6 +105,52 @@ abstract class CadenceDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS ideas_memory (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        title TEXT NOT NULL,
+                        content TEXT NOT NULL,
+                        entryType TEXT NOT NULL,
+                        folderName TEXT NOT NULL,
+                        tagsCsv TEXT NOT NULL,
+                        isPinned INTEGER NOT NULL,
+                        sourceSavedItemId INTEGER,
+                        createdAtMillis INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ideas_memory_isPinned ON ideas_memory(isPinned)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ideas_memory_updatedAtMillis ON ideas_memory(updatedAtMillis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_ideas_memory_folderName ON ideas_memory(folderName)")
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS saved_items (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        title TEXT NOT NULL,
+                        url TEXT NOT NULL,
+                        note TEXT NOT NULL,
+                        sharedText TEXT NOT NULL,
+                        contentType TEXT NOT NULL,
+                        categoryName TEXT NOT NULL,
+                        tagsCsv TEXT NOT NULL,
+                        thumbnailPath TEXT,
+                        isPinned INTEGER NOT NULL,
+                        isViewed INTEGER NOT NULL,
+                        linkedTaskId INTEGER,
+                        createdAtMillis INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL,
+                        FOREIGN KEY(linkedTaskId) REFERENCES tasks(id) ON DELETE SET_NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_saved_items_isPinned ON saved_items(isPinned)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_saved_items_contentType ON saved_items(contentType)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_saved_items_createdAtMillis ON saved_items(createdAtMillis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_saved_items_linkedTaskId ON saved_items(linkedTaskId)")
+            }
+        }
+
         fun getInstance(context: Context): CadenceDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: buildDatabase(context).also { INSTANCE = it }
@@ -115,7 +163,7 @@ abstract class CadenceDatabase : RoomDatabase() {
                 CadenceDatabase::class.java,
                 "cadence_database"
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

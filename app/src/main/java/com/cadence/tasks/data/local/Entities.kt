@@ -7,9 +7,11 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
 import com.cadence.tasks.data.model.EventType
+import com.cadence.tasks.data.model.IdeaCategory
 import com.cadence.tasks.data.model.Priority
 import com.cadence.tasks.data.model.RecurrenceType
 import com.cadence.tasks.data.model.ReminderMode
+import com.cadence.tasks.data.model.SavedContentType
 
 @Entity(tableName = "categories")
 data class CategoryEntity(
@@ -197,3 +199,69 @@ data class VoiceRecordingEntity(
 ) {
     fun uriString(): String = android.net.Uri.fromFile(java.io.File(filePath)).toString()
 }
+
+@Entity(
+    tableName = "ideas_memory",
+    indices = [Index("isPinned"), Index("updatedAtMillis"), Index("folderName")]
+)
+data class IdeaMemoryEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val title: String,
+    val content: String = "",
+    val entryType: IdeaCategory = IdeaCategory.IDEA,
+    val folderName: String = "General",
+    val tagsCsv: String = "",
+    val isPinned: Boolean = false,
+    val sourceSavedItemId: Long? = null,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+) {
+    fun tagList(): List<String> =
+        tagsCsv.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+}
+
+@Entity(
+    tableName = "saved_items",
+    foreignKeys = [
+        ForeignKey(
+            entity = TaskEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["linkedTaskId"],
+            onDelete = ForeignKey.SET_NULL
+        )
+    ],
+    indices = [
+        Index("isPinned"),
+        Index("contentType"),
+        Index("createdAtMillis"),
+        Index("linkedTaskId")
+    ]
+)
+data class SavedItemEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val title: String,
+    val url: String = "",
+    val note: String = "",
+    val sharedText: String = "",
+    val contentType: SavedContentType = SavedContentType.OTHER,
+    val categoryName: String = "General",
+    val tagsCsv: String = "",
+    val thumbnailPath: String? = null,
+    val isPinned: Boolean = false,
+    val isViewed: Boolean = false,
+    val linkedTaskId: Long? = null,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+) {
+    fun tagList(): List<String> =
+        tagsCsv.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+}
+

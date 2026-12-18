@@ -95,6 +95,8 @@ import java.util.Locale
 fun TaskEditorSheet(
     existingTask: TaskWithDetails?,
     initialDate: LocalDate? = null,
+    prefillTitle: String? = null,
+    prefillNotes: String? = null,
     categories: List<CategoryEntity>,
     userSettings: UserSettings,
     voiceRecordings: List<VoiceRecordingEntity> = emptyList(),
@@ -111,8 +113,8 @@ fun TaskEditorSheet(
     val zone = ZoneId.systemDefault()
 
     val existing = existingTask?.task
-    var title by remember { mutableStateOf(existing?.title ?: "") }
-    var notes by remember { mutableStateOf(existing?.notes ?: "") }
+    var title by remember { mutableStateOf(existing?.title ?: prefillTitle.orEmpty()) }
+    var notes by remember { mutableStateOf(existing?.notes ?: prefillNotes.orEmpty()) }
 
     val initialDateTime = existing?.dueAtMillis?.let {
         Instant.ofEpochMilli(it).atZone(zone).toLocalDateTime()

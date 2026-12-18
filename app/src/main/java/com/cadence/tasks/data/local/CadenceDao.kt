@@ -176,4 +176,51 @@ interface CadenceDao {
 
     @Query("DELETE FROM voice_recordings WHERE id = :recordingId")
     suspend fun deleteVoiceRecordingById(recordingId: Long)
+
+    // Ideas & Memory (Personal Knowledge Space — no reminders/alarms)
+    @Query("SELECT * FROM ideas_memory ORDER BY isPinned DESC, updatedAtMillis DESC")
+    fun observeAllIdeas(): Flow<List<IdeaMemoryEntity>>
+
+    @Query("SELECT * FROM ideas_memory ORDER BY isPinned DESC, updatedAtMillis DESC")
+    suspend fun getAllIdeasOnce(): List<IdeaMemoryEntity>
+
+    @Query("SELECT * FROM ideas_memory WHERE id = :ideaId")
+    suspend fun getIdeaById(ideaId: Long): IdeaMemoryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertIdea(idea: IdeaMemoryEntity): Long
+
+    @Update
+    suspend fun updateIdea(idea: IdeaMemoryEntity)
+
+    @Query("DELETE FROM ideas_memory WHERE id = :ideaId")
+    suspend fun deleteIdeaById(ideaId: Long)
+
+    @Query("DELETE FROM ideas_memory")
+    suspend fun deleteAllIdeas()
+
+    // Save Anything (Universal Save Library)
+    @Query("SELECT * FROM saved_items ORDER BY isPinned DESC, createdAtMillis DESC")
+    fun observeAllSavedItems(): Flow<List<SavedItemEntity>>
+
+    @Query("SELECT * FROM saved_items ORDER BY isPinned DESC, createdAtMillis DESC")
+    suspend fun getAllSavedItemsOnce(): List<SavedItemEntity>
+
+    @Query("SELECT * FROM saved_items WHERE id = :itemId")
+    suspend fun getSavedItemById(itemId: Long): SavedItemEntity?
+
+    @Query("SELECT * FROM saved_items WHERE linkedTaskId = :taskId LIMIT 1")
+    suspend fun getSavedItemByLinkedTaskId(taskId: Long): SavedItemEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSavedItem(item: SavedItemEntity): Long
+
+    @Update
+    suspend fun updateSavedItem(item: SavedItemEntity)
+
+    @Query("DELETE FROM saved_items WHERE id = :itemId")
+    suspend fun deleteSavedItemById(itemId: Long)
+
+    @Query("DELETE FROM saved_items")
+    suspend fun deleteAllSavedItems()
 }

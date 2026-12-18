@@ -4,15 +4,19 @@ import com.cadence.tasks.data.local.CadenceDao
 import com.cadence.tasks.data.local.CategoryEntity
 import com.cadence.tasks.data.local.CompletionHistoryEntity
 import com.cadence.tasks.data.local.EventEntity
+import com.cadence.tasks.data.local.IdeaMemoryEntity
 import com.cadence.tasks.data.local.PersonEntity
+import com.cadence.tasks.data.local.SavedItemEntity
 import com.cadence.tasks.data.local.SubtaskEntity
 import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.model.EventType
+import com.cadence.tasks.data.model.IdeaCategory
 import com.cadence.tasks.data.model.PersistentNotificationBehavior
 import com.cadence.tasks.data.model.PersistentNotificationScope
 import com.cadence.tasks.data.model.Priority
 import com.cadence.tasks.data.model.RecurrenceType
 import com.cadence.tasks.data.model.ReminderMode
+import com.cadence.tasks.data.model.SavedContentType
 import com.cadence.tasks.data.model.ThemeMode
 import com.cadence.tasks.data.preferences.UserPreferencesRepository
 import com.cadence.tasks.data.preferences.UserSettings
@@ -23,13 +27,15 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 data class CadenceBackup(
-    val schemaVersion: Int = 3,
+    val schemaVersion: Int = 4,
     val exportedAtMillis: Long = System.currentTimeMillis(),
     val categories: List<BackupCategory> = emptyList(),
     val tasks: List<BackupTask> = emptyList(),
     val history: List<BackupHistory> = emptyList(),
     val people: List<BackupPerson> = emptyList(),
     val events: List<BackupEvent> = emptyList(),
+    val ideasMemory: List<BackupIdeaMemory> = emptyList(),
+    val savedItems: List<BackupSavedItem> = emptyList(),
     val preferences: BackupPreferences = BackupPreferences()
 )
 
@@ -50,6 +56,7 @@ data class BackupSubtask(
 
 @Serializable
 data class BackupTask(
+    val id: Long = 0,
     val title: String,
     val notes: String = "",
     val dueAtMillis: Long? = null,
@@ -133,12 +140,42 @@ data class BackupPreferences(
     val persistentNotificationBehavior: PersistentNotificationBehavior = PersistentNotificationBehavior.STICKY_ONGOING
 )
 
+@Serializable
+data class BackupIdeaMemory(
+    val title: String,
+    val content: String = "",
+    val entryType: IdeaCategory = IdeaCategory.IDEA,
+    val folderName: String = "General",
+    val tagsCsv: String = "",
+    val isPinned: Boolean = false,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+data class BackupSavedItem(
+    val title: String,
+    val url: String = "",
+    val note: String = "",
+    val sharedText: String = "",
+    val contentType: SavedContentType = SavedContentType.OTHER,
+    val categoryName: String = "General",
+    val tagsCsv: String = "",
+    val isPinned: Boolean = false,
+    val isViewed: Boolean = false,
+    val linkedTaskId: Long? = null,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
 data class RestoreSummary(
     val categoriesRestored: Int,
     val tasksRestored: Int,
     val historyRestored: Int,
     val peopleRestored: Int = 0,
-    val eventsRestored: Int = 0
+    val eventsRestored: Int = 0,
+    val ideasRestored: Int = 0,
+    val savedItemsRestored: Int = 0
 )
 
 class BackupManager(
@@ -158,10 +195,12 @@ class BackupManager(
         val history = dao.getAllCompletionHistoryOnce()
         val people = dao.getAllPeopleOnce()
         val events = dao.getAllEventsOnce()
+        val ideas = dao.getAllIdeasOnce()
+        val savedItems = dao.getAllSavedItemsOnce()
         val settings = preferences.getSettingsOnce()
 
         val payload = CadenceBackup(
-            schemaVersion = 3,
+            schemaVersion = 4,
             exportedAtMillis = System.currentTimeMillis(),
             categories = categories.map {
                 BackupCategory(
@@ -174,6 +213,7 @@ class BackupManager(
             tasks = tasks.map { details ->
                 val t = details.task
                 BackupTask(
+                    id = t.id,
                     title = t.title,
                     notes = t.notes,
                     dueAtMillis = t.dueAtMillis,
@@ -249,6 +289,34 @@ class BackupManager(
                     createdAtMillis = it.createdAtMillis
                 )
             },
+            ideasMemory = ideas.map {
+                BackupIdeaMemory(
+                    title = it.title,
+                    content = it.content,
+                    entryType = it.entryType,
+                    folderName = it.folderName,
+                    tagsCsv = it.tagsCsv,
+                    isPinned = it.isPinned,
+                    createdAtMillis = it.createdAtMillis,
+                    updatedAtMillis = it.updatedAtMillis
+                )
+            },
+            savedItems = savedItems.map {
+                BackupSavedItem(
+                    title = it.title,
+                    url = it.url,
+                    note = it.note,
+                    sharedText = it.sharedText,
+                    contentType = it.contentType,
+                    categoryName = it.categoryName,
+                    tagsCsv = it.tagsCsv,
+                    isPinned = it.isPinned,
+                    isViewed = it.isViewed,
+                    linkedTaskId = it.linkedTaskId,
+                    createdAtMillis = it.createdAtMillis,
+                    updatedAtMillis = it.updatedAtMillis
+                )
+            },
             preferences = BackupPreferences(
                 themeMode = settings.themeMode,
                 useDynamicColor = settings.useDynamicColor,
@@ -277,6 +345,8 @@ class BackupManager(
                 val existingEvents = dao.getAllEventsOnce()
                 existingEvents.forEach { repository.alarmScheduler.cancelEvent(it.id) }
 
+                dao.deleteAllSavedItems()
+                dao.deleteAllIdeas()
                 dao.deleteAllTasks()
                 dao.deleteAllCategories()
                 dao.clearCompletionHistory()
@@ -353,6 +423,7 @@ class BackupManager(
                 )
             }
 
+            val taskIdMap = mutableMapOf<Long, Long>()
             backup.tasks.forEach { bt ->
                 val mappedCategoryId = bt.categoryId?.let { categoryIdMap[it] }
                 val insertedTaskId = dao.insertTask(
@@ -378,6 +449,9 @@ class BackupManager(
                         updatedAtMillis = bt.updatedAtMillis
                     )
                 )
+                if (bt.id != 0L) {
+                    taskIdMap[bt.id] = insertedTaskId
+                }
                 if (bt.subtasks.isNotEmpty()) {
                     dao.insertSubtasks(
                         bt.subtasks.mapIndexed { idx, sub ->
@@ -390,6 +464,41 @@ class BackupManager(
                         }
                     )
                 }
+            }
+
+            backup.ideasMemory.forEach { bi ->
+                dao.insertIdea(
+                    IdeaMemoryEntity(
+                        title = bi.title,
+                        content = bi.content,
+                        entryType = bi.entryType,
+                        folderName = bi.folderName,
+                        tagsCsv = bi.tagsCsv,
+                        isPinned = bi.isPinned,
+                        createdAtMillis = bi.createdAtMillis,
+                        updatedAtMillis = bi.updatedAtMillis
+                    )
+                )
+            }
+
+            backup.savedItems.forEach { bs ->
+                val mappedTaskId = bs.linkedTaskId?.let { taskIdMap[it] }
+                dao.insertSavedItem(
+                    SavedItemEntity(
+                        title = bs.title,
+                        url = bs.url,
+                        note = bs.note,
+                        sharedText = bs.sharedText,
+                        contentType = bs.contentType,
+                        categoryName = bs.categoryName,
+                        tagsCsv = bs.tagsCsv,
+                        isPinned = bs.isPinned,
+                        isViewed = bs.isViewed,
+                        linkedTaskId = mappedTaskId,
+                        createdAtMillis = bs.createdAtMillis,
+                        updatedAtMillis = bs.updatedAtMillis
+                    )
+                )
             }
 
             if (backup.history.isNotEmpty()) {
@@ -428,7 +537,9 @@ class BackupManager(
                 tasksRestored = backup.tasks.size,
                 historyRestored = backup.history.size,
                 peopleRestored = backup.people.size,
-                eventsRestored = backup.events.size
+                eventsRestored = backup.events.size,
+                ideasRestored = backup.ideasMemory.size,
+                savedItemsRestored = backup.savedItems.size
             )
         }
     }

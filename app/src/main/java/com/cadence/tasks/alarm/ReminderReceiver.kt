@@ -31,13 +31,15 @@ class ReminderReceiver : BroadcastReceiver() {
                         if (task.isCompleted || task.reminderMode == ReminderMode.NONE) return@launch
 
                         val settings = preferences.getSettingsOnce()
+                        val linkedSavedItem = repository.getSavedItemByLinkedTaskId(task.id)
                         when (task.reminderMode) {
                             ReminderMode.NOTIFICATION -> {
                                 NotificationHelper.showReminderNotification(
                                     context = context,
                                     details = details,
                                     settings = settings,
-                                    silentUpdate = false
+                                    silentUpdate = false,
+                                    linkedSavedItem = linkedSavedItem
                                 )
                                 if (task.soundEnabled && !task.customSoundUri.isNullOrBlank()) {
                                     val voiceIntent = Intent(context, AlarmForegroundService::class.java).apply {
