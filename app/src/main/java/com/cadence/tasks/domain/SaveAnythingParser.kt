@@ -149,8 +149,8 @@ object SaveAnythingParser {
     }
 
     fun parseTextOrUrl(
-        subject: String?,
-        rawText: String?,
+        subject: String? = null,
+        rawText: String? = null,
         hasImage: Boolean = false
     ): ParsedSavedContent {
         val cleanSubject = subject?.trim().orEmpty()
