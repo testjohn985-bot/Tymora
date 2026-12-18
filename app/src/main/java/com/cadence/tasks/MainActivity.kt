@@ -775,7 +775,10 @@ private fun CadenceRoot(
                                         onToggleUnviewedOnly = viewModel::toggleSavedUnviewedOnly,
                                         onClearFilters = viewModel::clearSavedFilters,
                                         onQuickSaveInput = { rawInput ->
-                                            val parsed = SaveAnythingParser.parseTextOrUrl(rawText = rawInput)
+                                            val parsed = SaveAnythingParser.parseTextOrUrl(
+                                                subject = null,
+                                                rawText = rawInput
+                                            )
                                             val draftItem = SavedItemEntity(
                                                 title = parsed.title.ifBlank { "Saved item" },
                                                 url = parsed.url,
