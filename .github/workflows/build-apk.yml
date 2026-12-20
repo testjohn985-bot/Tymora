@@ -50,7 +50,7 @@ jobs:
           TYMORA_KEY_PASSWORD: ${{ secrets.TYMORA_KEY_PASSWORD }}
         run: |
           gradle assembleRelease -PversionCode=${{ github.run_number }} --no-daemon --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk Tymora-v2.2.0.apk
+          cp app/build/outputs/apk/release/app-release.apk Tymora-v2.3.0.apk
 
       - name: Clean up Signing Keystore
         if: always()
@@ -60,25 +60,26 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: tymora-android-apk
-          path: Tymora-v2.2.0.apk
+          path: Tymora-v2.3.0.apk
           if-no-files-found: error
 
       - name: Publish Public GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.2.0
-          name: Tymora v2.2.0
+          tag_name: v2.3.0
+          name: Tymora v2.3.0
           body: |
-            **Tymora v2.2.0 — Remember. Plan. Do.**
+            **Tymora v2.3.0 — Remember. Plan. Do.**
 
-            ### What's New
-            - **4-Tab Navigation & Refined UI**: Clean bottom navigation with **My Day**, **Tasks**, **Remember** (*Ideas*, *Saved*, *People*), and **Calendar**, with **Settings** accessible from the top-right corner of My Day.
-            - **Ideas & Memory Media Attachments**: Attach **Photos**, **Videos**, **Audio** (with in-app playback), and **Documents** exclusively inside Ideas & Memory—with compact preview rows, sibling attachment switching, Replace File, and offline Scan Text (OCR).
-            - **Save Anything Destination Selector**: Share links, text, or images from Android's Share sheet and choose whether to save them to **Saved Items**, **Ideas**, or **Tasks**.
-            - **Expanded Smart Import (Offline OCR)**: Scan via **Camera**, **images**, or **PDFs** completely offline and route extracted items into **Tasks**, **Reminders**, **Events**, **Birthdays**, **Ideas**, or **Saved Items**.
-            - **Complete ZIP Backup & Restore (Schema v6)**: Backs up and restores Room data, `voice_recordings/` `.m4a` files, `idea_attachments/` + thumbnails, `saved_media/` thumbnails, `person_avatars/` images, `sourceSavedItemId` links, and widget preferences—preserving external URIs, legacy JSON compatibility, path-traversal guards, and safe Merge deduplication across all collections.
-            - **Widgets & Stability**: Added **Memory** widget content mode, fixed voice recording `durationMillis` serialization precision, and preserved safe non-destructive Room upgrade (`v5 → v6`).
+            ### What's New in v2.3.0
+            - **Scroll-Responsive Direction-Aware Headers**: Across **Calendar** (Month, Week, Day) and **Remember** (**Ideas**, **Saved**, **People**), headers collapse smoothly when scrolling up and immediately begin revealing on a slight downward swipe—maximising content space without permanent sticky bars.
+            - **Compact Calendar & Default Day View**: Calendar now opens on **Day** view by default while preserving your selected date and fast switching to Week or Month. Month and Week grids are tighter vertically while remaining readable and font-scale safe.
+            - **Compact Quick Add & Expandable Search in Remember**: Replaced tall Quick Add boxes in **Ideas** and **Saved** with compact input bars (keeping the `+ New Entry` / `+ Save` buttons untouched), replaced full-width Search bars in **Ideas**, **Saved**, and **People** with compact Search icon buttons that reveal a space-efficient search field on tap, and tightened the **Remember** segmented switcher.
+            - **Full Parity Across Light & Dark Mode**: Preserved Tymora's existing Material 3 theme, colors, typography, app icon, Room schema (`v6`), package ID (`com.cadence.tasks`), and 100% offline architecture.
 
-            Download **Tymora-v2.2.0.apk** below and tap it on your Android phone to update in place (all saved data is preserved).
+            ### Also Included from v2.2.0
+            - **4-Tab Navigation**, 4-type **Ideas & Memory** attachments (Photos, Videos, Audio playback, Documents, Replace File, sibling switching, offline OCR), **Save Anything** destination selector, Camera/Image/PDF **Smart Import**, **Memory** widget mode, and full ZIP backup/restore with safe Merge deduplication across all 9 collections.
+
+            Download **Tymora-v2.3.0.apk** below and tap it on your Android phone to update in place (all saved data is preserved).
           make_latest: true
-          files: Tymora-v2.2.0.apk
+          files: Tymora-v2.3.0.apk
