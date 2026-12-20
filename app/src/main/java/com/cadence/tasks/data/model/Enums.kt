@@ -61,7 +61,8 @@ enum class WidgetContentMode(val label: String) {
     TASKS_AND_REMINDERS("Tasks & Reminders"),
     TASKS_ONLY("Tasks Only"),
     REMINDERS_ONLY("Reminders Only"),
-    BIRTHDAYS_EVENTS("Birthdays & Events")
+    BIRTHDAYS_EVENTS("Birthdays & Events"),
+    MEMORY("Ideas & Saved")
 }
 
 enum class WidgetTimeScope(val label: String) {
@@ -101,3 +102,12 @@ enum class SavedContentType(val label: String) {
     NOTE("Note"),
     OTHER("Other")
 }
+
+@Serializable
+enum class AttachmentType(val label: String) {
+    PHOTO("Photo"),
+    VIDEO("Video"),
+    AUDIO("Audio"),
+    DOCUMENT("Document")
+}
+

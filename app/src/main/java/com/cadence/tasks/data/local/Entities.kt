@@ -6,6 +6,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import com.cadence.tasks.data.model.AttachmentType
 import com.cadence.tasks.data.model.EventType
 import com.cadence.tasks.data.model.IdeaCategory
 import com.cadence.tasks.data.model.Priority
@@ -264,4 +265,39 @@ data class SavedItemEntity(
             .filter { it.isNotEmpty() }
             .distinct()
 }
+
+@Entity(
+    tableName = "idea_attachments",
+    foreignKeys = [
+        ForeignKey(
+            entity = IdeaMemoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["ideaId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index("ideaId"),
+        Index("attachmentType"),
+        Index(value = ["ideaId", "contentSignature"])
+    ]
+)
+data class IdeaAttachmentEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val ideaId: Long,
+    val attachmentType: AttachmentType,
+    val fileName: String,
+    val fileExtension: String = "",
+    val mimeType: String = "application/octet-stream",
+    val fileSizeBytes: Long = 0L,
+    val localPath: String? = null,
+    val sourceUri: String? = null,
+    val thumbnailPath: String? = null,
+    val durationMillis: Long = 0L,
+    val isManagedLocally: Boolean = true,
+    val contentSignature: String = "",
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
 

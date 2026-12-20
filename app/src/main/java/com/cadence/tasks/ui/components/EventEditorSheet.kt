@@ -1,5 +1,7 @@
 package com.cadence.tasks.ui.components
 
+import android.app.TimePickerDialog
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -92,6 +94,7 @@ fun EventEditorSheet(
     onDelete: (Long) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
     val zone = ZoneId.systemDefault()
 
     val initialDate = existingEvent?.event?.let {
@@ -123,6 +126,7 @@ fun EventEditorSheet(
 
     var isError by remember { mutableStateOf(false) }
     var personDropdownExpanded by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -147,9 +151,9 @@ fun EventEditorSheet(
                 )
                 if (existingEvent != null) {
                     OutlinedButton(
-                        onClick = { onDelete(existingEvent.event.id) }
+                        onClick = { showDeleteConfirm = true }
                     ) {
-                        Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
                         Spacer(Modifier.width(4.dp))
                         Text("Delete", color = MaterialTheme.colorScheme.error)
                     }
@@ -343,7 +347,16 @@ fun EventEditorSheet(
                     Text("Scheduled Time", style = MaterialTheme.typography.bodyMedium)
                     OutlinedButton(
                         onClick = {
-                            eventHour = (eventHour + 1) % 24
+                            TimePickerDialog(
+                                context,
+                                { _, hourOfDay, minute ->
+                                    eventHour = hourOfDay
+                                    eventMinute = minute
+                                },
+                                eventHour,
+                                eventMinute,
+                                false
+                            ).show()
                         }
                     ) {
                         val period = if (eventHour >= 12) "PM" else "AM"
@@ -427,6 +440,28 @@ fun EventEditorSheet(
             }
 
             if (reminderMode != ReminderMode.NONE) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Alert sound", style = MaterialTheme.typography.bodyMedium)
+                    Switch(
+                        checked = soundEnabled,
+                        onCheckedChange = { soundEnabled = it }
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Vibration", style = MaterialTheme.typography.bodyMedium)
+                    Switch(
+                        checked = vibrationEnabled,
+                        onCheckedChange = { vibrationEnabled = it }
+                    )
+                }
                 SoundPickerControl(
                     label = if (reminderMode == ReminderMode.ALARM) "Event Alarm Sound / Voice Note" else "Event Alert Voice Note",
                     currentSoundTitle = customSoundTitle,
@@ -495,5 +530,31 @@ fun EventEditorSheet(
 
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (showDeleteConfirm && existingEvent != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Delete event?") },
+            text = { Text("Remove \"${existingEvent.event.title}\" and cancel its scheduled reminder?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDelete(existingEvent.event.id)
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }

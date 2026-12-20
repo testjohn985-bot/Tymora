@@ -32,6 +32,7 @@ class AppContainer(application: Application) {
 
     val backupManager: BackupManager by lazy {
         BackupManager(
+            context = application,
             dao = database.cadenceDao(),
             preferences = preferences,
             repository = repository

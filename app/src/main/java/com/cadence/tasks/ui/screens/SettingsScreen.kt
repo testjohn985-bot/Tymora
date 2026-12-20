@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DocumentScanner
@@ -44,15 +45,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.cadence.tasks.alarm.NotificationHelper
 import com.cadence.tasks.data.local.CategoryEntity
 import com.cadence.tasks.data.local.VoiceRecordingEntity
@@ -91,12 +96,18 @@ fun SettingsScreen(
     onRequestExactAlarmPermission: () -> Unit,
     onSaveCategory: (String, Long, Long) -> Unit,
     onDeleteCategory: (Long) -> Unit,
+    onCheckCategoryTaskCount: (suspend (Long) -> Int)? = null,
+    onDeleteCategorySafe: ((Long, Boolean) -> Unit)? = null,
     onExportBackup: () -> Unit,
     onImportBackup: (replaceExisting: Boolean) -> Unit,
-    onOpenSmartImport: (() -> Unit)? = null
+    onOpenSmartImport: (() -> Unit)? = null,
+    onBackClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var editingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
+    var categoryToDelete by remember { mutableStateOf<CategoryEntity?>(null) }
+    var categoryDeleteTaskCount by remember { mutableIntStateOf(0) }
     var showNewCategory by remember { mutableStateOf(false) }
     var showRestoreModeDialog by remember { mutableStateOf(false) }
     var showVoiceManager by remember { mutableStateOf(false) }
@@ -107,7 +118,24 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text("Settings", style = MaterialTheme.typography.headlineMedium)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (onBackClick != null) {
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back"
+                        )
+                    }
+                }
+                Text(
+                    "Settings",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
 
         // Appearance
@@ -418,7 +446,19 @@ fun SettingsScreen(
                             IconButton(onClick = { editingCategory = cat }) {
                                 Icon(Icons.Rounded.Edit, contentDescription = "Edit category")
                             }
-                            IconButton(onClick = { onDeleteCategory(cat.id) }) {
+                            IconButton(
+                                onClick = {
+                                    if (onCheckCategoryTaskCount != null && onDeleteCategorySafe != null) {
+                                        scope.launch {
+                                            val count = onCheckCategoryTaskCount(cat.id)
+                                            categoryDeleteTaskCount = count
+                                            categoryToDelete = cat
+                                        }
+                                    } else {
+                                        onDeleteCategory(cat.id)
+                                    }
+                                }
+                            ) {
                                 Icon(Icons.Rounded.Delete, contentDescription = "Delete category")
                             }
                         }
@@ -468,7 +508,7 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Offline Backup & Restore", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "Export all tasks, checklists, categories, history, and preferences into a portable JSON file on your device.",
+                        text = "Export a complete offline .zip backup with all tasks, ideas, saved items, attachments, voice recordings, and widget settings. Restore supports both .zip and legacy .json files.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -482,7 +522,7 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Export")
+                            Text("Export ZIP")
                         }
                         OutlinedButton(
                             onClick = { showRestoreModeDialog = true },
@@ -494,6 +534,21 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+        }
+
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Tymora v2.2.0 · 100% Offline & Private",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -516,6 +571,60 @@ fun SettingsScreen(
             onConfirm = { name, color ->
                 onSaveCategory(name, color, cat.id)
                 editingCategory = null
+            }
+        )
+    }
+
+    categoryToDelete?.let { cat ->
+        AlertDialog(
+            onDismissRequest = { categoryToDelete = null },
+            title = { Text("Delete \"${cat.name}\"?") },
+            text = {
+                Text(
+                    if (categoryDeleteTaskCount > 0) {
+                        "$categoryDeleteTaskCount task(s) use this category. Move them to Personal or leave them untagged?"
+                    } else {
+                        "No tasks currently use this category. Remove it from your list?"
+                    }
+                )
+            },
+            confirmButton = {
+                if (categoryDeleteTaskCount > 0) {
+                    Button(
+                        onClick = {
+                            onDeleteCategorySafe?.invoke(cat.id, true)
+                            categoryToDelete = null
+                        }
+                    ) {
+                        Text("Move to Personal")
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            onDeleteCategorySafe?.invoke(cat.id, false) ?: onDeleteCategory(cat.id)
+                            categoryToDelete = null
+                        }
+                    ) {
+                        Text("Delete")
+                    }
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { categoryToDelete = null }) {
+                        Text("Cancel")
+                    }
+                    if (categoryDeleteTaskCount > 0) {
+                        TextButton(
+                            onClick = {
+                                onDeleteCategorySafe?.invoke(cat.id, false)
+                                categoryToDelete = null
+                            }
+                        ) {
+                            Text("Keep Untagged")
+                        }
+                    }
+                }
             }
         )
     }

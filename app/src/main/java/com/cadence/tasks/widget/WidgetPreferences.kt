@@ -55,6 +55,37 @@ object WidgetPreferences {
             .apply()
     }
 
+    fun exportAllConfigs(context: Context): Map<String, WidgetConfig> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val result = mutableMapOf<String, WidgetConfig>()
+        result["default"] = readFromPrefs(prefs, DEFAULT_PREFIX, WidgetConfig())
+        val widgetPrefixes = prefs.all.keys
+            .filter { it.startsWith("widget_") && it.endsWith("_content") }
+            .mapNotNull { key ->
+                val idPart = key.removePrefix("widget_").removeSuffix("_content")
+                idPart.toIntOrNull()?.let { "widget_${it}_" to it.toString() }
+            }
+        widgetPrefixes.forEach { (prefix, idKey) ->
+            result[idKey] = readFromPrefs(prefs, prefix, result["default"] ?: WidgetConfig())
+        }
+        return result
+    }
+
+    fun importAllConfigs(context: Context, configs: Map<String, WidgetConfig>, replaceExisting: Boolean) {
+        if (configs.isEmpty()) return
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().apply {
+            if (replaceExisting) {
+                clear()
+            }
+            configs.forEach { (key, config) ->
+                val prefix = if (key == "default") DEFAULT_PREFIX else "widget_${key}_"
+                writeToEditor(this, prefix, config)
+            }
+            apply()
+        }
+    }
+
     private fun readFromPrefs(
         prefs: android.content.SharedPreferences,
         prefix: String,

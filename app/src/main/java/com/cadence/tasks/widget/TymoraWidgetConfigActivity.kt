@@ -41,10 +41,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,10 +52,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.cadence.tasks.CadenceApplication
 import com.cadence.tasks.data.model.WidgetContentMode
 import com.cadence.tasks.data.model.WidgetLayoutDensity
 import com.cadence.tasks.data.model.WidgetThemeMode
 import com.cadence.tasks.data.model.WidgetTimeScope
+import com.cadence.tasks.data.preferences.UserSettings
 import com.cadence.tasks.ui.theme.CadenceTheme
 import kotlinx.coroutines.launch
 
@@ -85,9 +87,14 @@ class TymoraWidgetConfigActivity : ComponentActivity() {
         }
 
         val activeWidgetIds = readAllPlacedWidgetIds()
+        val app = application as CadenceApplication
 
         setContent {
-            CadenceTheme {
+            val settings by app.container.preferences.settingsFlow.collectAsState(initial = UserSettings())
+            CadenceTheme(
+                themeMode = settings.themeMode,
+                useDynamicColor = settings.useDynamicColor
+            ) {
                 WidgetConfigScreen(
                     isSpecificWidget = isSpecificWidget,
                     appWidgetId = appWidgetId,
@@ -149,26 +156,26 @@ private fun WidgetConfigScreen(
     var saving by remember { mutableStateOf(false) }
 
     val previewBg = when (themeMode) {
-        WidgetThemeMode.DARK -> Color(0xFF0F172A)
-        WidgetThemeMode.LIGHT -> Color(0xFFF8FAFC)
-        WidgetThemeMode.TRANSPARENT -> Color(0x990F172A)
+        WidgetThemeMode.DARK -> Color(0xFF0F0D12)
+        WidgetThemeMode.LIGHT -> Color(0xFFFEF7FE)
+        WidgetThemeMode.TRANSPARENT -> Color(0x990F0D12)
     }
     val previewCard = when (themeMode) {
-        WidgetThemeMode.DARK -> Color(0xFF1E293B)
-        WidgetThemeMode.LIGHT -> Color(0xFFE2E8F0)
-        WidgetThemeMode.TRANSPARENT -> Color(0x550F172A)
+        WidgetThemeMode.DARK -> Color(0xFF1B181F)
+        WidgetThemeMode.LIGHT -> Color(0xFFF3EBF5)
+        WidgetThemeMode.TRANSPARENT -> Color(0x661B181F)
     }
     val previewPrimary = when (themeMode) {
-        WidgetThemeMode.LIGHT -> Color(0xFF0F172A)
-        else -> Color(0xFFF8FAFC)
+        WidgetThemeMode.LIGHT -> Color(0xFF35313A)
+        else -> Color(0xFFEAE3EF)
     }
     val previewAccent = when (themeMode) {
-        WidgetThemeMode.LIGHT -> Color(0xFF0284C7)
-        else -> Color(0xFF38BDF8)
+        WidgetThemeMode.LIGHT -> Color(0xFF685688)
+        else -> Color(0xFFD0BFEB)
     }
     val previewSecondary = when (themeMode) {
-        WidgetThemeMode.LIGHT -> Color(0xFF475569)
-        else -> Color(0xFF94A3B8)
+        WidgetThemeMode.LIGHT -> Color(0xFF625D67)
+        else -> Color(0xFFAFA9B4)
     }
 
     Scaffold(
@@ -201,7 +208,7 @@ private fun WidgetConfigScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
                     .background(previewBg)
-                    .border(1.dp, Color(0x4494A3B8), RoundedCornerShape(20.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
                     .padding(16.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -243,9 +250,10 @@ private fun WidgetConfigScreen(
                     ) {
                         Text(
                             text = when (contentMode) {
-                                WidgetContentMode.BIRTHDAYS_EVENTS -> "🎂 Upcoming birthday or event preview"
-                                WidgetContentMode.REMINDERS_ONLY -> "⏰ Next scheduled reminder · 2:00 PM"
-                                else -> "✓ Sample task item · ${timeScope.label}"
+                                WidgetContentMode.MEMORY -> "Ideas & Saved · 12 ideas · 8 saved"
+                                WidgetContentMode.BIRTHDAYS_EVENTS -> "Upcoming birthday or event preview"
+                                WidgetContentMode.REMINDERS_ONLY -> "Next scheduled reminder · 2:00 PM"
+                                else -> "Sample task item · ${timeScope.label}"
                             },
                             color = previewPrimary,
                             style = MaterialTheme.typography.bodySmall,

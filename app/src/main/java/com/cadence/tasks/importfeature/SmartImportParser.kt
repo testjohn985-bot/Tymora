@@ -445,6 +445,8 @@ object SmartImportParser {
                 SmartImportItemCategory.EVENT -> if (taskHits > eventHits + 1) SmartImportItemCategory.TASK else SmartImportItemCategory.EVENT
                 SmartImportItemCategory.TASK -> if (reminderHits > taskHits + 1) SmartImportItemCategory.REMINDER else SmartImportItemCategory.TASK
                 SmartImportItemCategory.REMINDER -> SmartImportItemCategory.REMINDER
+                SmartImportItemCategory.IDEA -> SmartImportItemCategory.IDEA
+                SmartImportItemCategory.SAVED_ITEM -> SmartImportItemCategory.SAVED_ITEM
             }
         }
 

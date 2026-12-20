@@ -12,7 +12,9 @@ enum class SmartImportDestination(val label: String, val description: String) {
     TASK("To-Do Lists", "Save all as tasks with deadlines"),
     EVENT("Events", "Save all as calendar events"),
     BIRTHDAY("Birthdays", "Save all as tracked birthdays"),
-    PERSON("People", "Save all into People directory")
+    PERSON("People", "Save all into People directory"),
+    IDEA("Ideas", "Save all to Ideas & Memory"),
+    SAVED_ITEM("Saved Items", "Save all to Saved Items library")
 }
 
 enum class SmartImportItemCategory(val label: String) {
@@ -20,7 +22,9 @@ enum class SmartImportItemCategory(val label: String) {
     TASK("Task"),
     EVENT("Event"),
     BIRTHDAY("Birthday"),
-    PERSON("Person")
+    PERSON("Person"),
+    IDEA("Idea"),
+    SAVED_ITEM("Saved Item")
 }
 
 enum class SmartImportReminderTiming(val label: String, val shortLabel: String) {

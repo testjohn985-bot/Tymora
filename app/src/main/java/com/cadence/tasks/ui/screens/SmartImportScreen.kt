@@ -35,8 +35,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -45,12 +47,15 @@ import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Warning
+import androidx.core.content.FileProvider
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
@@ -115,6 +120,7 @@ import com.cadence.tasks.importfeature.SmartImportSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -134,6 +140,7 @@ fun SmartImportScreen(
     existingTasks: List<TaskWithDetails>,
     existingEvents: List<EventWithPerson>,
     existingPeople: List<PersonEntity>,
+    initialImageUri: Uri? = null,
     onClose: () -> Unit,
     onConfirmImport: suspend (List<SmartImportCandidate>, SmartImportReminderConfig) -> SmartImportSummary
 ) {
@@ -144,6 +151,14 @@ fun SmartImportScreen(
     val selectedUris = remember { mutableStateListOf<Uri>() }
     var destination by remember { mutableStateOf(SmartImportDestination.AUTO_DETECT) }
     var defaultReminder by remember { mutableStateOf(SmartImportReminderConfig()) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+
+    LaunchedEffect(initialImageUri) {
+        if (initialImageUri != null && !selectedUris.contains(initialImageUri)) {
+            selectedUris.add(initialImageUri)
+            currentStep = SmartImportStep.SELECT_IMAGES
+        }
+    }
 
     var isScanning by remember { mutableStateOf(false) }
     var scanProgressText by remember { mutableStateOf("") }
@@ -180,6 +195,8 @@ fun SmartImportScreen(
                 SmartImportDestination.EVENT -> SmartImportItemCategory.EVENT
                 SmartImportDestination.BIRTHDAY -> SmartImportItemCategory.BIRTHDAY
                 SmartImportDestination.PERSON -> SmartImportItemCategory.PERSON
+                SmartImportDestination.IDEA -> SmartImportItemCategory.IDEA
+                SmartImportDestination.SAVED_ITEM -> SmartImportItemCategory.SAVED_ITEM
             }
             item.copy(selectedCategory = targetCat)
         }
@@ -205,6 +222,32 @@ fun SmartImportScreen(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNotEmpty()) addSelectedUris(uris)
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = pendingCameraUri
+        pendingCameraUri = null
+        if (success && uri != null) {
+            addSelectedUris(listOf(uri))
+        }
+    }
+
+    fun launchCameraCapture() {
+        runCatching {
+            val dir = File(context.cacheDir, "smart_import_camera").apply { mkdirs() }
+            val photoFile = File(dir, "scan_${System.currentTimeMillis()}.jpg")
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                photoFile
+            )
+            pendingCameraUri = uri
+            cameraLauncher.launch(uri)
+        }.onFailure { err ->
+            scanError = "Camera unavailable: ${err.localizedMessage ?: "No camera app found"}"
+        }
     }
 
     fun startScan() {
@@ -237,14 +280,14 @@ fun SmartImportScreen(
                 onSuccess = { (combinedRaw, parsed) ->
                     rawOcrText = combinedRaw
                     if (parsed.isEmpty()) {
-                        scanError = "No readable dates, tasks, events, or names were found in the selected images. Try cropping closer or choosing a clearer screenshot."
+                        scanError = "No readable dates, tasks, events, or names were found in the selected files. Try cropping closer or choosing a clearer image or PDF."
                     } else {
                         candidates = applyDestinationMode(destination, parsed)
                         currentStep = SmartImportStep.REVIEW_AND_CONFIGURE
                     }
                 },
                 onFailure = { err ->
-                    scanError = "Unable to scan image: ${err.localizedMessage ?: "Unsupported or unreadable image"}"
+                    scanError = "Unable to scan file: ${err.localizedMessage ?: "Unsupported or unreadable image/PDF"}"
                 }
             )
             isScanning = false
@@ -259,7 +302,7 @@ fun SmartImportScreen(
                         Text("Smart Import", fontWeight = FontWeight.Bold)
                         Text(
                             text = when (currentStep) {
-                                SmartImportStep.SELECT_IMAGES -> "Step 1 · Select Images"
+                                SmartImportStep.SELECT_IMAGES -> "Step 1 · Select Images, Camera or PDF"
                                 SmartImportStep.REVIEW_AND_CONFIGURE -> "Step 2 · Review & Configure"
                                 SmartImportStep.COMPLETED -> "Import Complete"
                             },
@@ -368,7 +411,7 @@ fun SmartImportScreen(
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Text(
-                                    text = "1. Select Images or Screenshots",
+                                    text = "1. Select Images, Camera, or PDF",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -384,29 +427,42 @@ fun SmartImportScreen(
                                             )
                                         },
                                         enabled = !isScanning,
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier.weight(1f),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                                     ) {
-                                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Gallery")
+                                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Gallery", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = ::launchCameraCapture,
+                                        enabled = !isScanning,
+                                        modifier = Modifier.weight(1f),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Camera", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
 
                                     OutlinedButton(
                                         onClick = {
-                                            documentImagePickerLauncher.launch(arrayOf("image/*"))
+                                            documentImagePickerLauncher.launch(arrayOf("application/pdf", "image/*"))
                                         },
                                         enabled = !isScanning,
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier.weight(1f),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                                     ) {
-                                        Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Files")
+                                        Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("PDF/File", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
 
                                 if (selectedUris.isNotEmpty()) {
                                     Text(
-                                        text = "${selectedUris.size} image(s) ready to scan",
+                                        text = "${selectedUris.size} file(s) ready to scan",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -449,7 +505,7 @@ fun SmartImportScreen(
                                                 fontWeight = FontWeight.Medium
                                             )
                                             Text(
-                                                text = "Supports PNG, JPG, WEBP screenshots & photos",
+                                                text = "Supports PNG, JPG, WEBP images, camera scans & PDFs",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -711,6 +767,8 @@ fun SmartImportScreen(
                                                     SmartImportDestination.EVENT -> SmartImportItemCategory.EVENT
                                                     SmartImportDestination.BIRTHDAY -> SmartImportItemCategory.BIRTHDAY
                                                     SmartImportDestination.PERSON -> SmartImportItemCategory.PERSON
+                                                    SmartImportDestination.IDEA -> SmartImportItemCategory.IDEA
+                                                    SmartImportDestination.SAVED_ITEM -> SmartImportItemCategory.SAVED_ITEM
                                                     SmartImportDestination.AUTO_DETECT -> SmartImportItemCategory.TASK
                                                 }
                                                 val newItem = SmartImportCandidate(
@@ -912,6 +970,8 @@ fun SmartImportScreen(
                             if (summary.eventsSaved > 0) Text("• ${summary.eventsSaved} Event(s) added")
                             if (summary.birthdaysSaved > 0) Text("• ${summary.birthdaysSaved} Birthday(s) added")
                             if (summary.peopleSaved > 0) Text("• ${summary.peopleSaved} Person profile(s) added")
+                            if (summary.ideasSaved > 0) Text("• ${summary.ideasSaved} Idea(s) saved to Ideas & Memory")
+                            if (summary.savedItemsSaved > 0) Text("• ${summary.savedItemsSaved} Saved Item(s) added")
                             if (summary.skippedDuplicates > 0) {
                                 Text(
                                     text = "• ${summary.skippedDuplicates} duplicate(s) skipped",
@@ -1103,9 +1163,11 @@ private fun ImagePreviewThumbnail(
     onRemove: () -> Unit
 ) {
     val context = LocalContext.current
-    var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
+    val isPdf = remember(uri) { SmartImportOcr.isPdfUri(context, uri) }
+    var bitmap by remember(uri, isPdf) { mutableStateOf<Bitmap?>(null) }
 
-    LaunchedEffect(uri) {
+    LaunchedEffect(uri, isPdf) {
+        if (isPdf) return@LaunchedEffect
         bitmap = withContext(Dispatchers.IO) {
             runCatching {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -1129,7 +1191,27 @@ private fun ImagePreviewThumbnail(
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
     ) {
         val bmp = bitmap
-        if (bmp != null) {
+        if (isPdf) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    Icons.Rounded.PictureAsPdf,
+                    contentDescription = "PDF document",
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(30.dp)
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "PDF",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else if (bmp != null) {
             Image(
                 bitmap = bmp.asImageBitmap(),
                 contentDescription = "Selected image preview",
@@ -1213,6 +1295,8 @@ private fun SmartImportCandidateCard(
                                 SmartImportItemCategory.EVENT -> Icons.Rounded.Event
                                 SmartImportItemCategory.BIRTHDAY -> Icons.Rounded.Cake
                                 SmartImportItemCategory.PERSON -> Icons.Rounded.Person
+                                SmartImportItemCategory.IDEA -> Icons.Rounded.Lightbulb
+                                SmartImportItemCategory.SAVED_ITEM -> Icons.Rounded.Bookmarks
                             },
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
@@ -1451,7 +1535,9 @@ private fun SmartImportCandidateCard(
                         }
                     }
                 }
-                SmartImportItemCategory.REMINDER -> Unit
+                SmartImportItemCategory.REMINDER,
+                SmartImportItemCategory.IDEA,
+                SmartImportItemCategory.SAVED_ITEM -> Unit
             }
         }
     }

@@ -86,9 +86,14 @@ fun PeopleEventsScreen(
     onEditPersonClick: (PersonEntity) -> Unit,
     onAddEventClick: () -> Unit,
     onEditEventClick: (EventWithPerson) -> Unit,
-    onSmartImportClick: (() -> Unit)? = null
+    onSmartImportClick: (() -> Unit)? = null,
+    initialSubTab: Int = 0,
+    subTabNonce: Long = 0L
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(initialSubTab.coerceIn(0, 1)) }
+    androidx.compose.runtime.LaunchedEffect(subTabNonce, initialSubTab) {
+        selectedTab = initialSubTab.coerceIn(0, 1)
+    }
     var searchQuery by remember { mutableStateOf("") }
     var selectedEventType by remember { mutableStateOf<EventType?>(null) }
 

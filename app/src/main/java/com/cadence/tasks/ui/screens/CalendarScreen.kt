@@ -74,7 +74,8 @@ fun CalendarScreen(
     onSnoozeClick: (TaskWithDetails) -> Unit,
     onAddTaskForDate: (LocalDate) -> Unit,
     onPersonClick: (com.cadence.tasks.data.local.PersonEntity) -> Unit = {},
-    onEventClick: (com.cadence.tasks.data.local.EventWithPerson) -> Unit = {}
+    onEventClick: (com.cadence.tasks.data.local.EventWithPerson) -> Unit = {},
+    onManageEventsClick: (() -> Unit)? = null
 ) {
     val zone = ZoneId.systemDefault()
     var viewMode by remember { mutableStateOf(CalendarViewMode.MONTH) }
@@ -114,6 +115,25 @@ fun CalendarScreen(
             .padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Calendar",
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            if (onManageEventsClick != null) {
+                TextButton(onClick = onManageEventsClick) {
+                    Text("Important Events")
+                }
+            }
+        }
+
+        Spacer(Modifier.height(6.dp))
 
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             CalendarViewMode.entries.forEachIndexed { idx, mode ->

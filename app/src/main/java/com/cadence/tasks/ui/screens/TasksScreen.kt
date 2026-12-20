@@ -18,10 +18,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Warning
@@ -80,7 +81,8 @@ fun TasksScreen(
     onToggleSubtask: (SubtaskEntity) -> Unit,
     onSnoozeClick: (TaskWithDetails) -> Unit,
     onAddTaskClick: () -> Unit,
-    onSmartImportClick: (() -> Unit)? = null
+    onSmartImportClick: (() -> Unit)? = null,
+    onProgressClick: (() -> Unit)? = null
 ) {
     var showFilterSheet by remember { mutableStateOf(false) }
 
@@ -102,29 +104,37 @@ fun TasksScreen(
         ) {
             Column {
                 Text(
-                    text = "Tymora",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
+                    text = "Tasks",
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Remember. Plan. Do.",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = "All active items, checklists & reminders",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (onSmartImportClick != null) {
-                FilledTonalButton(
-                    onClick = onSmartImportClick,
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.DocumentScanner,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Smart Import")
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onProgressClick != null) {
+                    IconButton(onClick = onProgressClick) {
+                        Icon(
+                            imageVector = Icons.Outlined.Insights,
+                            contentDescription = "Progress & history",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+                if (onSmartImportClick != null) {
+                    IconButton(onClick = onSmartImportClick) {
+                        Icon(
+                            imageVector = Icons.Outlined.DocumentScanner,
+                            contentDescription = "Smart Import",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
             }
         }

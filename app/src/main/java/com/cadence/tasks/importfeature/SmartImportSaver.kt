@@ -1,13 +1,18 @@
 package com.cadence.tasks.importfeature
 
 import com.cadence.tasks.data.local.EventEntity
+import com.cadence.tasks.data.local.IdeaMemoryEntity
 import com.cadence.tasks.data.local.PersonEntity
+import com.cadence.tasks.data.local.SavedItemEntity
 import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.model.EventType
+import com.cadence.tasks.data.model.IdeaCategory
 import com.cadence.tasks.data.model.RecurrenceType
 import com.cadence.tasks.data.model.ReminderMode
+import com.cadence.tasks.data.model.SavedContentType
 import com.cadence.tasks.data.preferences.UserSettings
 import com.cadence.tasks.data.repository.TaskRepository
+import com.cadence.tasks.domain.SaveAnythingParser
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -18,10 +23,12 @@ data class SmartImportSummary(
     val eventsSaved: Int = 0,
     val birthdaysSaved: Int = 0,
     val peopleSaved: Int = 0,
+    val ideasSaved: Int = 0,
+    val savedItemsSaved: Int = 0,
     val skippedDuplicates: Int = 0
 ) {
     val totalSaved: Int
-        get() = remindersSaved + tasksSaved + eventsSaved + birthdaysSaved + peopleSaved
+        get() = remindersSaved + tasksSaved + eventsSaved + birthdaysSaved + peopleSaved + ideasSaved + savedItemsSaved
 }
 
 object SmartImportSaver {
@@ -39,6 +46,8 @@ object SmartImportSaver {
         var eventsSaved = 0
         var birthdaysSaved = 0
         var peopleSaved = 0
+        var ideasSaved = 0
+        var savedItemsSaved = 0
         var skippedDuplicates = 0
 
         for (item in candidates) {
@@ -243,6 +252,41 @@ object SmartImportSaver {
                     )
                     peopleSaved++
                 }
+
+                SmartImportItemCategory.IDEA -> {
+                    repository.saveIdea(
+                        IdeaMemoryEntity(
+                            title = item.title.trim(),
+                            content = item.description.trim(),
+                            entryType = IdeaCategory.IDEA,
+                            folderName = "Smart Import",
+                            tagsCsv = "Imported"
+                        )
+                    )
+                    ideasSaved++
+                }
+
+                SmartImportItemCategory.SAVED_ITEM -> {
+                    val parsed = SaveAnythingParser.parseTextOrUrl(
+                        subject = item.title.trim(),
+                        rawText = item.description.trim()
+                    )
+                    repository.saveSavedItemWithOptionalReminder(
+                        item = SavedItemEntity(
+                            title = item.title.trim(),
+                            url = parsed.url,
+                            note = item.description.trim(),
+                            contentType = if (parsed.url.isNotBlank()) parsed.contentType else SavedContentType.NOTE,
+                            categoryName = "Smart Import",
+                            tagsCsv = "Imported"
+                        ),
+                        reminderAtMillis = null,
+                        reminderMode = ReminderMode.NONE,
+                        soundEnabled = userSettings.defaultSoundEnabled,
+                        vibrationEnabled = userSettings.defaultVibrationEnabled
+                    )
+                    savedItemsSaved++
+                }
             }
         }
 
@@ -252,6 +296,8 @@ object SmartImportSaver {
             eventsSaved = eventsSaved,
             birthdaysSaved = birthdaysSaved,
             peopleSaved = peopleSaved,
+            ideasSaved = ideasSaved,
+            savedItemsSaved = savedItemsSaved,
             skippedDuplicates = skippedDuplicates
         )
     }

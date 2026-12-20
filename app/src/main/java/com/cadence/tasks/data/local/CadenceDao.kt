@@ -80,6 +80,12 @@ interface CadenceDao {
     @Query("DELETE FROM categories WHERE id = :categoryId")
     suspend fun deleteCategoryById(categoryId: Long)
 
+    @Query("UPDATE tasks SET categoryId = :newCategoryId WHERE categoryId = :oldCategoryId")
+    suspend fun reassignTasksCategory(oldCategoryId: Long, newCategoryId: Long?)
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE categoryId = :categoryId")
+    suspend fun countTasksInCategory(categoryId: Long): Int
+
     @Query("DELETE FROM categories")
     suspend fun deleteAllCategories()
 
@@ -177,6 +183,15 @@ interface CadenceDao {
     @Query("DELETE FROM voice_recordings WHERE id = :recordingId")
     suspend fun deleteVoiceRecordingById(recordingId: Long)
 
+    @Query("DELETE FROM voice_recordings")
+    suspend fun deleteAllVoiceRecordings()
+
+    @Query("SELECT COUNT(*) FROM ideas_memory")
+    suspend fun countIdeas(): Int
+
+    @Query("SELECT COUNT(*) FROM saved_items")
+    suspend fun countSavedItems(): Int
+
     // Ideas & Memory (Personal Knowledge Space — no reminders/alarms)
     @Query("SELECT * FROM ideas_memory ORDER BY isPinned DESC, updatedAtMillis DESC")
     fun observeAllIdeas(): Flow<List<IdeaMemoryEntity>>
@@ -223,4 +238,45 @@ interface CadenceDao {
 
     @Query("DELETE FROM saved_items")
     suspend fun deleteAllSavedItems()
+
+    // Idea & Memory Attachments
+    @Query("SELECT * FROM idea_attachments ORDER BY createdAtMillis ASC, id ASC")
+    fun observeAllIdeaAttachments(): Flow<List<IdeaAttachmentEntity>>
+
+    @Query("SELECT * FROM idea_attachments WHERE ideaId = :ideaId ORDER BY createdAtMillis ASC, id ASC")
+    fun observeAttachmentsForIdea(ideaId: Long): Flow<List<IdeaAttachmentEntity>>
+
+    @Query("SELECT * FROM idea_attachments ORDER BY createdAtMillis ASC, id ASC")
+    suspend fun getAllIdeaAttachmentsOnce(): List<IdeaAttachmentEntity>
+
+    @Query("SELECT * FROM idea_attachments WHERE ideaId = :ideaId ORDER BY createdAtMillis ASC, id ASC")
+    suspend fun getAttachmentsForIdeaOnce(ideaId: Long): List<IdeaAttachmentEntity>
+
+    @Query("SELECT * FROM idea_attachments WHERE id = :attachmentId")
+    suspend fun getIdeaAttachmentById(attachmentId: Long): IdeaAttachmentEntity?
+
+    @Query("SELECT COUNT(*) FROM idea_attachments WHERE ideaId = :ideaId AND contentSignature = :signature")
+    suspend fun countDuplicateAttachment(ideaId: Long, signature: String): Int
+
+    @Query("SELECT COUNT(*) FROM idea_attachments WHERE localPath = :path AND id != :excludeId")
+    suspend fun countOtherReferencesToLocalPath(path: String, excludeId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM idea_attachments WHERE thumbnailPath = :path AND id != :excludeId")
+    suspend fun countOtherReferencesToThumbPath(path: String, excludeId: Long): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertIdeaAttachment(attachment: IdeaAttachmentEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertIdeaAttachments(attachments: List<IdeaAttachmentEntity>)
+
+    @Query("DELETE FROM idea_attachments WHERE id = :attachmentId")
+    suspend fun deleteIdeaAttachmentById(attachmentId: Long)
+
+    @Query("DELETE FROM idea_attachments WHERE ideaId = :ideaId")
+    suspend fun deleteAttachmentsForIdea(ideaId: Long)
+
+    @Query("DELETE FROM idea_attachments")
+    suspend fun deleteAllIdeaAttachments()
 }
+

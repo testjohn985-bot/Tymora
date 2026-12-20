@@ -3,9 +3,12 @@ package com.cadence.tasks.importfeature
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.pdf.PdfRenderer
 import android.media.ExifInterface
 import android.net.Uri
+import android.provider.OpenableColumns
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
@@ -35,16 +38,41 @@ object SmartImportOcr {
         val results = mutableListOf<OcrImageResult>()
         try {
             uris.forEachIndexed { index, uri ->
-                val inputImage = createInputImage(context, uri)
-                val visionText = recognizeSingle(recognizer, inputImage)
-                val rows = reconstructTableAndListLines(visionText)
-                results.add(
-                    OcrImageResult(
-                        uri = uri,
-                        rawText = visionText.text,
-                        reconstructedLines = rows
+                if (isPdfUri(context, uri)) {
+                    val pageBitmaps = renderPdfPages(context, uri, maxPages = 10)
+                    val combinedRaw = StringBuilder()
+                    val combinedLines = mutableListOf<String>()
+                    pageBitmaps.forEach { bmp ->
+                        try {
+                            val visionText = recognizeSingle(recognizer, InputImage.fromBitmap(bmp, 0))
+                            if (visionText.text.isNotBlank()) {
+                                if (combinedRaw.isNotEmpty()) combinedRaw.append("\n\n")
+                                combinedRaw.append(visionText.text)
+                            }
+                            combinedLines.addAll(reconstructTableAndListLines(visionText))
+                        } finally {
+                            bmp.recycle()
+                        }
+                    }
+                    results.add(
+                        OcrImageResult(
+                            uri = uri,
+                            rawText = combinedRaw.toString(),
+                            reconstructedLines = combinedLines
+                        )
                     )
-                )
+                } else {
+                    val inputImage = createInputImage(context, uri)
+                    val visionText = recognizeSingle(recognizer, inputImage)
+                    val rows = reconstructTableAndListLines(visionText)
+                    results.add(
+                        OcrImageResult(
+                            uri = uri,
+                            rawText = visionText.text,
+                            reconstructedLines = rows
+                        )
+                    )
+                }
                 withContext(Dispatchers.Main) {
                     onProgress(index + 1, uris.size)
                 }
@@ -53,6 +81,42 @@ object SmartImportOcr {
             recognizer.close()
         }
         results
+    }
+
+    fun isPdfUri(context: Context, uri: Uri): Boolean {
+        val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty().lowercase()
+        if (mime == "application/pdf") return true
+        val path = uri.lastPathSegment.orEmpty().lowercase()
+        if (path.endsWith(".pdf")) return true
+        val displayName = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull().orEmpty().lowercase()
+        return displayName.endsWith(".pdf")
+    }
+
+    private fun renderPdfPages(context: Context, uri: Uri, maxPages: Int): List<Bitmap> {
+        val bitmaps = mutableListOf<Bitmap>()
+        runCatching {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                PdfRenderer(pfd).use { renderer ->
+                    val count = min(renderer.pageCount, maxPages)
+                    for (i in 0 until count) {
+                        renderer.openPage(i).use { page ->
+                            val scale = 2
+                            val width = (page.width * scale).coerceIn(600, 2200)
+                            val height = (page.height * scale).coerceIn(600, 3000)
+                            val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                            bmp.eraseColor(Color.WHITE)
+                            page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            bitmaps.add(bmp)
+                        }
+                    }
+                }
+            }
+        }
+        return bitmaps
     }
 
     private suspend fun recognizeSingle(

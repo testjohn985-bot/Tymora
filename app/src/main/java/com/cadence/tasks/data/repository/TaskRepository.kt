@@ -11,6 +11,8 @@ import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.local.TaskWithDetails
 import com.cadence.tasks.data.local.EventEntity
 import com.cadence.tasks.data.local.EventWithPerson
+import com.cadence.tasks.data.local.IdeaAttachmentEntity
+import com.cadence.tasks.data.local.IdeaAttachmentHelper
 import com.cadence.tasks.data.local.IdeaMemoryEntity
 import com.cadence.tasks.data.local.PersonEntity
 import com.cadence.tasks.data.local.SavedItemEntity
@@ -48,6 +50,7 @@ class TaskRepository(
     val eventsFlow: Flow<List<EventWithPerson>> = dao.observeAllEventsWithPerson()
     val voiceRecordingsFlow: Flow<List<VoiceRecordingEntity>> = dao.observeAllVoiceRecordings()
     val ideasFlow: Flow<List<IdeaMemoryEntity>> = dao.observeAllIdeas()
+    val ideaAttachmentsFlow: Flow<List<IdeaAttachmentEntity>> = dao.observeAllIdeaAttachments()
     val savedItemsFlow: Flow<List<SavedItemEntity>> = dao.observeAllSavedItems()
 
     fun observeTask(taskId: Long): Flow<TaskWithDetails?> = dao.observeTaskWithDetails(taskId)
@@ -240,7 +243,21 @@ class TaskRepository(
         }
     }
 
+    suspend fun countTasksInCategory(categoryId: Long): Int = dao.countTasksInCategory(categoryId)
+
     suspend fun deleteCategory(categoryId: Long) {
+        dao.deleteCategoryById(categoryId)
+    }
+
+    suspend fun deleteCategorySafe(categoryId: Long, moveToPersonal: Boolean) {
+        if (moveToPersonal) {
+            val allCats = dao.getAllCategoriesOnce()
+            val target = allCats.firstOrNull { it.id != categoryId && it.name.equals("Personal", ignoreCase = true) }
+                ?: allCats.firstOrNull { it.id != categoryId }
+            dao.reassignTasksCategory(categoryId, target?.id)
+        } else {
+            dao.reassignTasksCategory(categoryId, null)
+        }
         dao.deleteCategoryById(categoryId)
     }
 
@@ -411,12 +428,91 @@ class TaskRepository(
         }
     }
 
+    suspend fun saveIdeaWithAttachments(
+        idea: IdeaMemoryEntity,
+        pendingAttachments: List<IdeaAttachmentEntity>,
+        removedAttachmentIds: List<Long>
+    ): Long {
+        val savedId = saveIdea(idea)
+
+        removedAttachmentIds.distinct().forEach { attachId ->
+            val existing = dao.getIdeaAttachmentById(attachId)
+            if (existing != null) {
+                dao.deleteIdeaAttachmentById(attachId)
+                deleteAttachmentFilesIfUnreferenced(existing)
+            }
+        }
+
+        pendingAttachments.forEach { pending ->
+            val sig = pending.contentSignature
+            val isDuplicate = sig.isNotBlank() && dao.countDuplicateAttachment(savedId, sig) > 0
+            if (isDuplicate) {
+                deleteAttachmentFilesIfUnreferenced(pending)
+            } else {
+                dao.insertIdeaAttachment(pending.copy(id = 0L, ideaId = savedId))
+            }
+        }
+
+        return savedId
+    }
+
+    suspend fun removeIdeaAttachment(attachment: IdeaAttachmentEntity) {
+        dao.deleteIdeaAttachmentById(attachment.id)
+        deleteAttachmentFilesIfUnreferenced(attachment)
+    }
+
+    suspend fun addIdeaAttachments(ideaId: Long, attachments: List<IdeaAttachmentEntity>) {
+        attachments.forEach { att ->
+            val sig = att.contentSignature
+            val isDuplicate = sig.isNotBlank() && dao.countDuplicateAttachment(ideaId, sig) > 0
+            if (isDuplicate) {
+                deleteAttachmentFilesIfUnreferenced(att)
+            } else {
+                dao.insertIdeaAttachment(att.copy(id = 0L, ideaId = ideaId))
+            }
+        }
+    }
+
+    suspend fun replaceIdeaAttachment(
+        oldAttachment: IdeaAttachmentEntity,
+        newAttachment: IdeaAttachmentEntity
+    ): Long {
+        val insertedId = dao.insertIdeaAttachment(
+            newAttachment.copy(
+                id = 0L,
+                ideaId = oldAttachment.ideaId
+            )
+        )
+        if (oldAttachment.id != 0L) {
+            dao.deleteIdeaAttachmentById(oldAttachment.id)
+            deleteAttachmentFilesIfUnreferenced(oldAttachment)
+        }
+        return insertedId
+    }
+
+    private suspend fun deleteAttachmentFilesIfUnreferenced(attachment: IdeaAttachmentEntity) {
+        attachment.localPath?.let { path ->
+            if (dao.countOtherReferencesToLocalPath(path, attachment.id) == 0) {
+                IdeaAttachmentHelper.deleteFileIfManaged(context, path)
+            }
+        }
+        attachment.thumbnailPath?.let { path ->
+            if (dao.countOtherReferencesToThumbPath(path, attachment.id) == 0) {
+                IdeaAttachmentHelper.deleteFileIfManaged(context, path)
+            }
+        }
+    }
+
     suspend fun toggleIdeaPinned(idea: IdeaMemoryEntity) {
         dao.updateIdea(idea.copy(isPinned = !idea.isPinned, updatedAtMillis = System.currentTimeMillis()))
     }
 
     suspend fun deleteIdea(ideaId: Long) {
+        val attachments = dao.getAttachmentsForIdeaOnce(ideaId)
         dao.deleteIdeaById(ideaId)
+        attachments.forEach { attachment ->
+            deleteAttachmentFilesIfUnreferenced(attachment)
+        }
     }
 
     // =========================================================================
@@ -596,7 +692,7 @@ class TaskRepository(
             )
         )
         if (removeFromIdeas) {
-            dao.deleteIdeaById(idea.id)
+            deleteIdea(idea.id)
         }
         return savedId
     }

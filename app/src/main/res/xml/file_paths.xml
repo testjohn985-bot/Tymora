@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path
+        name="idea_attachments"
+        path="idea_attachments/" />
+    <cache-path
+        name="smart_import_camera"
+        path="smart_import_camera/" />
+</paths>

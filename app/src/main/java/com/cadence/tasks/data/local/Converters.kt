@@ -1,6 +1,7 @@
 package com.cadence.tasks.data.local
 
 import androidx.room.TypeConverter
+import com.cadence.tasks.data.model.AttachmentType
 import com.cadence.tasks.data.model.EventType
 import com.cadence.tasks.data.model.IdeaCategory
 import com.cadence.tasks.data.model.Priority
@@ -50,4 +51,11 @@ class Converters {
     @TypeConverter
     fun toSavedContentType(value: String): SavedContentType =
         runCatching { SavedContentType.valueOf(value) }.getOrDefault(SavedContentType.OTHER)
+
+    @TypeConverter
+    fun fromAttachmentType(value: AttachmentType): String = value.name
+
+    @TypeConverter
+    fun toAttachmentType(value: String): AttachmentType =
+        runCatching { AttachmentType.valueOf(value) }.getOrDefault(AttachmentType.DOCUMENT)
 }

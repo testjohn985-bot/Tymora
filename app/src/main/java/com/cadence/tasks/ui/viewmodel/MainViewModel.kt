@@ -1,17 +1,20 @@
 package com.cadence.tasks.ui.viewmodel
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.cadence.tasks.AppContainer
 import com.cadence.tasks.alarm.NotificationHelper
+import com.cadence.tasks.data.backup.BackupExportSummary
 import com.cadence.tasks.data.backup.RestoreSummary
 import com.cadence.tasks.data.local.CategoryEntity
 import com.cadence.tasks.data.local.CompletionHistoryEntity
 import com.cadence.tasks.data.local.EventEntity
 import com.cadence.tasks.data.local.EventWithPerson
+import com.cadence.tasks.data.local.IdeaAttachmentEntity
 import com.cadence.tasks.data.local.IdeaMemoryEntity
 import com.cadence.tasks.data.local.PersonEntity
 import com.cadence.tasks.data.local.SavedItemEntity
@@ -37,6 +40,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -112,6 +116,13 @@ class MainViewModel(
 
     val allIdeas: StateFlow<List<IdeaMemoryEntity>> = repository.ideasFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allIdeaAttachments: StateFlow<List<IdeaAttachmentEntity>> = repository.ideaAttachmentsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val attachmentsByIdeaId: StateFlow<Map<Long, List<IdeaAttachmentEntity>>> = allIdeaAttachments
+        .map { list -> list.groupBy { it.ideaId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     val allSavedItems: StateFlow<List<SavedItemEntity>> = repository.savedItemsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -301,12 +312,24 @@ class MainViewModel(
         }
     }
 
+    suspend fun countTasksInCategory(categoryId: Long): Int =
+        repository.countTasksInCategory(categoryId)
+
     fun deleteCategory(categoryId: Long) {
         viewModelScope.launch {
             if (_filterState.value.categoryId == categoryId) {
                 _filterState.value = _filterState.value.copy(categoryId = null)
             }
             repository.deleteCategory(categoryId)
+        }
+    }
+
+    fun deleteCategorySafe(categoryId: Long, moveToPersonal: Boolean) {
+        viewModelScope.launch {
+            if (_filterState.value.categoryId == categoryId) {
+                _filterState.value = _filterState.value.copy(categoryId = null)
+            }
+            repository.deleteCategorySafe(categoryId, moveToPersonal)
         }
     }
 
@@ -425,6 +448,12 @@ class MainViewModel(
 
     suspend fun exportBackupJson(): String = backupManager.exportJson()
 
+    suspend fun exportBackupZip(outputStream: java.io.OutputStream): Result<BackupExportSummary> =
+        backupManager.exportZipToStream(outputStream)
+
+    suspend fun importBackupUri(uri: Uri, replaceExisting: Boolean): Result<RestoreSummary> =
+        backupManager.importFromUri(uri, replaceExisting)
+
     suspend fun importBackupJson(raw: String, replaceExisting: Boolean): Result<RestoreSummary> =
         backupManager.importJson(raw, replaceExisting)
 
@@ -471,6 +500,40 @@ class MainViewModel(
     fun saveIdea(idea: IdeaMemoryEntity, onDone: () -> Unit = {}) {
         viewModelScope.launch {
             repository.saveIdea(idea)
+            onDone()
+        }
+    }
+
+    fun saveIdeaWithAttachments(
+        idea: IdeaMemoryEntity,
+        pendingAttachments: List<IdeaAttachmentEntity>,
+        removedAttachmentIds: List<Long>,
+        onDone: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            repository.saveIdeaWithAttachments(
+                idea = idea,
+                pendingAttachments = pendingAttachments,
+                removedAttachmentIds = removedAttachmentIds
+            )
+            onDone()
+        }
+    }
+
+    fun removeIdeaAttachment(attachment: IdeaAttachmentEntity, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.removeIdeaAttachment(attachment)
+            onDone()
+        }
+    }
+
+    fun replaceIdeaAttachment(
+        oldAttachment: IdeaAttachmentEntity,
+        newAttachment: IdeaAttachmentEntity,
+        onDone: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            repository.replaceIdeaAttachment(oldAttachment, newAttachment)
             onDone()
         }
     }

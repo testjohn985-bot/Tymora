@@ -61,6 +61,8 @@ object TymoraWidgetUpdater {
         val nextReminder: TaskEntity?,
         val upcomingBirthdays: List<Pair<PersonEntity, Long>>,
         val upcomingEvents: List<Pair<EventEntity, Long>>,
+        val ideasCount: Int,
+        val savedItemsCount: Int,
         val zone: ZoneId,
         val today: LocalDate,
         val nowMillis: Long
@@ -85,6 +87,8 @@ object TymoraWidgetUpdater {
         val allTasks = dao.getAllTasksWithDetailsOnce()
         val allPeople = dao.getAllPeopleOnce()
         val allEvents = dao.getAllEventsOnce()
+        val ideasCount = dao.countIdeas()
+        val savedItemsCount = dao.countSavedItems()
 
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
@@ -135,6 +139,8 @@ object TymoraWidgetUpdater {
             nextReminder = nextReminderTask,
             upcomingBirthdays = upcomingBirthdays,
             upcomingEvents = upcomingEvents,
+            ideasCount = ideasCount,
+            savedItemsCount = savedItemsCount,
             zone = zone,
             today = today,
             nowMillis = nowMillis
@@ -167,29 +173,29 @@ object TymoraWidgetUpdater {
             WidgetThemeMode.DARK -> WidgetPalette(
                 bgRes = R.drawable.widget_bg_dark,
                 cardRes = R.drawable.widget_card_dark,
-                primaryText = Color.parseColor("#F8FAFC"),
-                secondaryText = Color.parseColor("#94A3B8"),
-                accentText = Color.parseColor("#38BDF8"),
-                secondaryAccent = Color.parseColor("#A78BFA"),
-                iconTint = Color.parseColor("#94A3B8")
+                primaryText = Color.parseColor("#EAE3EF"),
+                secondaryText = Color.parseColor("#AFA9B4"),
+                accentText = Color.parseColor("#D0BFEB"),
+                secondaryAccent = Color.parseColor("#D9B8DC"),
+                iconTint = Color.parseColor("#AFA9B4")
             )
             WidgetThemeMode.LIGHT -> WidgetPalette(
                 bgRes = R.drawable.widget_bg_light,
                 cardRes = R.drawable.widget_card_light,
-                primaryText = Color.parseColor("#0F172A"),
-                secondaryText = Color.parseColor("#475569"),
-                accentText = Color.parseColor("#0284C7"),
-                secondaryAccent = Color.parseColor("#7C3AED"),
-                iconTint = Color.parseColor("#475569")
+                primaryText = Color.parseColor("#35313A"),
+                secondaryText = Color.parseColor("#625D67"),
+                accentText = Color.parseColor("#685688"),
+                secondaryAccent = Color.parseColor("#735377"),
+                iconTint = Color.parseColor("#625D67")
             )
             WidgetThemeMode.TRANSPARENT -> WidgetPalette(
                 bgRes = R.drawable.widget_bg_transparent,
                 cardRes = R.drawable.widget_card_transparent,
                 primaryText = Color.parseColor("#FFFFFF"),
-                secondaryText = Color.parseColor("#E2E8F0"),
-                accentText = Color.parseColor("#7DD3FC"),
-                secondaryAccent = Color.parseColor("#C4B5FD"),
-                iconTint = Color.parseColor("#E2E8F0")
+                secondaryText = Color.parseColor("#E8E1EF"),
+                accentText = Color.parseColor("#D0BFEB"),
+                secondaryAccent = Color.parseColor("#D9B8DC"),
+                iconTint = Color.parseColor("#E8E1EF")
             )
         }
     }
@@ -224,9 +230,26 @@ object TymoraWidgetUpdater {
                 WidgetContentMode.ALL, WidgetContentMode.TASKS_AND_REMINDERS -> true
                 WidgetContentMode.TASKS_ONLY -> !isGeneralReminder
                 WidgetContentMode.REMINDERS_ONLY -> t.reminderMode != ReminderMode.NONE
-                WidgetContentMode.BIRTHDAYS_EVENTS -> false
+                WidgetContentMode.BIRTHDAYS_EVENTS, WidgetContentMode.MEMORY -> false
             }
         }.sortedBy { it.task.effectiveTriggerMillis() ?: Long.MAX_VALUE }
+
+        if (config.contentMode == WidgetContentMode.MEMORY) {
+            return listOf(
+                WidgetItem(
+                    title = "Ideas & Memory",
+                    timeText = "${snapshot.ideasCount} saved",
+                    taskId = null,
+                    openTab = "ideas"
+                ),
+                WidgetItem(
+                    title = "Saved Items",
+                    timeText = "${snapshot.savedItemsCount} saved",
+                    taskId = null,
+                    openTab = "saved"
+                )
+            )
+        }
 
         if (config.contentMode == WidgetContentMode.BIRTHDAYS_EVENTS) {
             val occasions = mutableListOf<Triple<Long, WidgetItem, String>>()
@@ -318,6 +341,7 @@ object TymoraWidgetUpdater {
         views.setInt(R.id.btn_widget_add, "setColorFilter", palette.accentText)
 
         val countLabel = when (config.contentMode) {
+            WidgetContentMode.MEMORY -> "${snapshot.ideasCount + snapshot.savedItemsCount} Memories"
             WidgetContentMode.BIRTHDAYS_EVENTS -> "${items.size} Occasions"
             WidgetContentMode.REMINDERS_ONLY -> "${items.size} Reminders"
             else -> "${items.size} Tasks Due"
@@ -325,6 +349,8 @@ object TymoraWidgetUpdater {
         views.setTextViewText(R.id.tv_tasks_count, countLabel)
 
         val subtext = when {
+            config.contentMode == WidgetContentMode.MEMORY ->
+                "${snapshot.ideasCount} ideas · ${snapshot.savedItemsCount} saved"
             config.contentMode == WidgetContentMode.BIRTHDAYS_EVENTS ->
                 if (config.timeScope == WidgetTimeScope.TODAY) "Celebrations today" else "Next 30 days"
             items.isEmpty() && snapshot.todayCompletedCount > 0 ->
@@ -342,6 +368,8 @@ object TymoraWidgetUpdater {
             val nextBirthday = snapshot.upcomingBirthdays.firstOrNull()
             val nextEvent = snapshot.upcomingEvents.firstOrNull()
             val previewText = when {
+                config.contentMode == WidgetContentMode.MEMORY ->
+                    "Tap to open Ideas & Saved"
                 config.contentMode == WidgetContentMode.BIRTHDAYS_EVENTS && items.isNotEmpty() ->
                     "${items.first().title} (${items.first().timeText})"
                 config.contentMode != WidgetContentMode.TASKS_ONLY && snapshot.nextReminder != null -> {
@@ -356,7 +384,11 @@ object TymoraWidgetUpdater {
             views.setTextViewText(R.id.tv_next_reminder, previewText)
         }
 
-        val defaultTab = if (config.contentMode == WidgetContentMode.BIRTHDAYS_EVENTS) "people" else "my_day"
+        val defaultTab = when (config.contentMode) {
+            WidgetContentMode.MEMORY -> "ideas"
+            WidgetContentMode.BIRTHDAYS_EVENTS -> "people"
+            else -> "my_day"
+        }
         views.setOnClickPendingIntent(R.id.widget_root, createOpenTabPendingIntent(context, defaultTab, appWidgetId * 20 + 1))
         views.setOnClickPendingIntent(R.id.btn_widget_config, createConfigureWidgetPendingIntent(context, appWidgetId))
         views.setOnClickPendingIntent(R.id.btn_widget_add, createQuickAddPendingIntent(context, appWidgetId * 20 + 2))
@@ -394,6 +426,7 @@ object TymoraWidgetUpdater {
         val dateStr = snapshot.today.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
         val scopeLabel = if (config.timeScope == WidgetTimeScope.TODAY) dateStr else "Upcoming"
         val headerTitle = when (config.contentMode) {
+            WidgetContentMode.MEMORY -> "Remember · Ideas & Saved"
             WidgetContentMode.BIRTHDAYS_EVENTS -> "Birthdays & Events · $scopeLabel"
             WidgetContentMode.REMINDERS_ONLY -> "Reminders · $scopeLabel"
             WidgetContentMode.TASKS_ONLY -> "Tasks · $scopeLabel"
@@ -444,6 +477,8 @@ object TymoraWidgetUpdater {
             val nextBirthday = snapshot.upcomingBirthdays.firstOrNull()
             val nextEvent = snapshot.upcomingEvents.firstOrNull()
             val preview = when {
+                config.contentMode == WidgetContentMode.MEMORY ->
+                    "${snapshot.ideasCount} ideas · ${snapshot.savedItemsCount} saved items"
                 snapshot.nextReminder != null && config.contentMode != WidgetContentMode.BIRTHDAYS_EVENTS && config.contentMode != WidgetContentMode.TASKS_ONLY -> {
                     val timeStr = formatDueLabel(snapshot.nextReminder.effectiveTriggerMillis(), snapshot.zone, snapshot.today)
                     "⏰ ${snapshot.nextReminder.title} ($timeStr)"
@@ -453,12 +488,18 @@ object TymoraWidgetUpdater {
                 else -> "My Day · ${snapshot.todayCompletedCount} completed today"
             }
             views.setTextViewText(R.id.tv_upcoming_preview, preview)
-            if (nextBirthday != null || nextEvent != null) {
+            if (config.contentMode == WidgetContentMode.MEMORY) {
+                views.setOnClickPendingIntent(R.id.tv_upcoming_preview, createOpenTabPendingIntent(context, "ideas", appWidgetId * 30 + 10))
+            } else if (nextBirthday != null || nextEvent != null) {
                 views.setOnClickPendingIntent(R.id.tv_upcoming_preview, createOpenTabPendingIntent(context, "people", appWidgetId * 30 + 10))
             }
         }
 
-        val defaultTab = if (config.contentMode == WidgetContentMode.BIRTHDAYS_EVENTS) "people" else "my_day"
+        val defaultTab = when (config.contentMode) {
+            WidgetContentMode.MEMORY -> "ideas"
+            WidgetContentMode.BIRTHDAYS_EVENTS -> "people"
+            else -> "my_day"
+        }
         views.setOnClickPendingIntent(R.id.widget_root, createOpenTabPendingIntent(context, defaultTab, appWidgetId * 30 + 11))
         views.setOnClickPendingIntent(R.id.btn_widget_config, createConfigureWidgetPendingIntent(context, appWidgetId))
         views.setOnClickPendingIntent(R.id.btn_widget_add, createQuickAddPendingIntent(context, appWidgetId * 30 + 12))
@@ -510,6 +551,7 @@ object TymoraWidgetUpdater {
 
         val showProgress = config.layoutDensity == WidgetLayoutDensity.DETAILED &&
             config.contentMode != WidgetContentMode.BIRTHDAYS_EVENTS &&
+            config.contentMode != WidgetContentMode.MEMORY &&
             snapshot.todayTotalCount > 0
         if (showProgress) {
             views.setViewVisibility(R.id.layout_large_progress, View.VISIBLE)
@@ -522,6 +564,7 @@ object TymoraWidgetUpdater {
 
         val scopeTitle = if (config.timeScope == WidgetTimeScope.TODAY) "TODAY" else "UPCOMING"
         val sectionTitle = when (config.contentMode) {
+            WidgetContentMode.MEMORY -> "MEMORY (${snapshot.ideasCount} IDEAS · ${snapshot.savedItemsCount} SAVED)"
             WidgetContentMode.BIRTHDAYS_EVENTS -> "$scopeTitle'S BIRTHDAYS & EVENTS (${items.size})"
             WidgetContentMode.REMINDERS_ONLY -> "$scopeTitle'S REMINDERS (${items.size})"
             WidgetContentMode.TASKS_ONLY -> "$scopeTitle'S TASKS (${items.size})"
@@ -566,7 +609,8 @@ object TymoraWidgetUpdater {
 
         val hideFooterCard = config.layoutDensity == WidgetLayoutDensity.COMPACT ||
             config.contentMode == WidgetContentMode.TASKS_ONLY ||
-            config.contentMode == WidgetContentMode.BIRTHDAYS_EVENTS
+            config.contentMode == WidgetContentMode.BIRTHDAYS_EVENTS ||
+            config.contentMode == WidgetContentMode.MEMORY
         if (hideFooterCard) {
             views.setViewVisibility(R.id.tv_large_occasions_header, View.GONE)
             views.setViewVisibility(R.id.card_large_occasions, View.GONE)
@@ -604,7 +648,11 @@ object TymoraWidgetUpdater {
             )
         }
 
-        val defaultTab = if (config.contentMode == WidgetContentMode.BIRTHDAYS_EVENTS) "people" else "my_day"
+        val defaultTab = when (config.contentMode) {
+            WidgetContentMode.MEMORY -> "ideas"
+            WidgetContentMode.BIRTHDAYS_EVENTS -> "people"
+            else -> "my_day"
+        }
         views.setOnClickPendingIntent(R.id.widget_root, createOpenTabPendingIntent(context, defaultTab, appWidgetId * 40 + 10))
         views.setOnClickPendingIntent(R.id.btn_widget_config, createConfigureWidgetPendingIntent(context, appWidgetId))
         views.setOnClickPendingIntent(R.id.btn_widget_add, createQuickAddPendingIntent(context, appWidgetId * 40 + 11))

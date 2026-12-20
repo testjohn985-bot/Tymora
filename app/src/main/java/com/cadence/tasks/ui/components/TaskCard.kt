@@ -18,22 +18,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Snooze
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,6 +53,7 @@ import com.cadence.tasks.data.model.Priority
 import com.cadence.tasks.data.model.RecurrenceType
 import com.cadence.tasks.data.model.ReminderMode
 import com.cadence.tasks.domain.RecurrenceCalculator
+import com.cadence.tasks.ui.theme.TymoraTheme
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -86,16 +85,16 @@ fun TaskCard(
         Priority.LOW -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    OutlinedCard(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        tonalElevation = if (isOverdue) 1.dp else 0.dp
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top
@@ -103,7 +102,7 @@ fun TaskCard(
                 Checkbox(
                     checked = task.isCompleted,
                     onCheckedChange = { onToggleComplete() },
-                    modifier = Modifier.padding(end = 6.dp)
+                    modifier = Modifier.padding(end = 4.dp)
                 )
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -121,7 +120,7 @@ fun TaskCard(
                     )
 
                     if (task.notes.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = task.notes,
                             style = MaterialTheme.typography.bodyMedium,
@@ -156,7 +155,7 @@ fun TaskCard(
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = Icons.Rounded.Flag,
+                                imageVector = Icons.Outlined.Flag,
                                 contentDescription = null,
                                 tint = priorityColor,
                                 modifier = Modifier.size(14.dp)
@@ -176,10 +175,10 @@ fun TaskCard(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     imageVector = when {
-                                        task.snoozedUntilMillis != null -> Icons.Rounded.Snooze
-                                        task.reminderMode == ReminderMode.ALARM -> Icons.Rounded.Alarm
-                                        task.reminderMode == ReminderMode.NOTIFICATION -> Icons.Rounded.NotificationsActive
-                                        else -> Icons.Rounded.Schedule
+                                        task.snoozedUntilMillis != null -> Icons.Outlined.Snooze
+                                        task.reminderMode == ReminderMode.ALARM -> Icons.Outlined.Alarm
+                                        task.reminderMode == ReminderMode.NOTIFICATION -> Icons.Outlined.NotificationsActive
+                                        else -> Icons.Outlined.Schedule
                                     },
                                     contentDescription = null,
                                     tint = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
@@ -188,8 +187,9 @@ fun TaskCard(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = if (task.snoozedUntilMillis != null) "Snoozed · $formatted" else formatted,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (isOverdue) FontWeight.SemiBold else FontWeight.Medium,
+                                    style = TymoraTheme.monoSmall.copy(
+                                        fontWeight = if (isOverdue) FontWeight.SemiBold else FontWeight.Normal
+                                    ),
                                     color = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -198,7 +198,7 @@ fun TaskCard(
                         if (task.recurrenceType != RecurrenceType.NONE) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Repeat,
+                                    imageVector = Icons.Outlined.Repeat,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.secondary,
                                     modifier = Modifier.size(14.dp)
@@ -226,14 +226,14 @@ fun TaskCard(
                         ) {
                             tags.forEach { tag ->
                                 Surface(
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                    shape = RoundedCornerShape(6.dp)
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Text(
                                         text = "#$tag",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
                             }
@@ -256,16 +256,17 @@ fun TaskCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(5.dp)
-                                    .clip(RoundedCornerShape(3.dp))
+                                    .clip(CircleShape),
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = "$doneCount/${subtasks.size}",
-                                style = MaterialTheme.typography.labelMedium,
+                                style = TymoraTheme.monoSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Icon(
-                                imageVector = if (expandedSubtasks) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                imageVector = if (expandedSubtasks) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                                 contentDescription = "Toggle checklist",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
@@ -274,7 +275,7 @@ fun TaskCard(
 
                         AnimatedVisibility(visible = expandedSubtasks) {
                             Column(modifier = Modifier.padding(top = 6.dp)) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                HorizontalDivider(color = TymoraTheme.colors.softDivider)
                                 subtasks.forEach { sub ->
                                     Row(
                                         modifier = Modifier
@@ -307,7 +308,7 @@ fun TaskCard(
                 if (!task.isCompleted && task.reminderMode != ReminderMode.NONE) {
                     IconButton(onClick = onSnoozeClick) {
                         Icon(
-                            imageVector = Icons.Rounded.Snooze,
+                            imageVector = Icons.Outlined.Snooze,
                             contentDescription = "Snooze task",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )

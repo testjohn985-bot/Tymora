@@ -33,11 +33,15 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Schedule
+import android.app.TimePickerDialog
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -117,6 +121,7 @@ fun PersonEditorSheet(
     var notes by remember { mutableStateOf(existingPerson?.notes ?: "") }
 
     var isError by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val avatarPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -162,9 +167,9 @@ fun PersonEditorSheet(
                 )
                 if (existingPerson != null) {
                     OutlinedButton(
-                        onClick = { onDelete(existingPerson.id) }
+                        onClick = { showDeleteConfirm = true }
                     ) {
-                        Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
                         Spacer(Modifier.width(4.dp))
                         Text("Delete", color = MaterialTheme.colorScheme.error)
                     }
@@ -425,7 +430,16 @@ fun PersonEditorSheet(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedButton(
                                 onClick = {
-                                    reminderHour = (reminderHour + 1) % 24
+                                    TimePickerDialog(
+                                        context,
+                                        { _, h, m ->
+                                            reminderHour = h
+                                            reminderMinute = m
+                                        },
+                                        reminderHour,
+                                        reminderMinute,
+                                        false
+                                    ).show()
                                 }
                             ) {
                                 val period = if (reminderHour >= 12) "PM" else "AM"
@@ -548,5 +562,27 @@ fun PersonEditorSheet(
 
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (showDeleteConfirm && existingPerson != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Delete person?") },
+            text = { Text("Remove \"${existingPerson.name}\" and their birthday reminder? Linked events will remain unlinked.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDelete(existingPerson.id)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") }
+            }
+        )
     }
 }

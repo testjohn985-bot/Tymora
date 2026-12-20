@@ -1,5 +1,8 @@
 package com.cadence.tasks.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Close
@@ -60,11 +64,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.cadence.tasks.data.local.AttachmentStageResult
+import com.cadence.tasks.data.local.IdeaAttachmentEntity
+import com.cadence.tasks.data.local.IdeaAttachmentHelper
 import com.cadence.tasks.data.local.IdeaMemoryEntity
+import com.cadence.tasks.data.model.AttachmentType
 import com.cadence.tasks.data.model.IdeaCategory
+import com.cadence.tasks.ui.components.ConfirmRemoveAttachmentDialog
+import com.cadence.tasks.ui.components.IdeaCardAttachmentsPreview
+import com.cadence.tasks.ui.components.UnifiedAttachmentPreviewDialog
 import com.cadence.tasks.ui.viewmodel.IdeasFilterState
 import java.time.Instant
 import java.time.LocalDate
@@ -76,6 +90,7 @@ import java.time.format.DateTimeFormatter
 fun IdeasMemoryScreen(
     ideas: List<IdeaMemoryEntity>,
     allIdeas: List<IdeaMemoryEntity>,
+    attachmentsByIdeaId: Map<Long, List<IdeaAttachmentEntity>> = emptyMap(),
     filterState: IdeasFilterState,
     onSearchChange: (String) -> Unit,
     onEntryTypeChange: (IdeaCategory?) -> Unit,
@@ -87,13 +102,80 @@ fun IdeasMemoryScreen(
     onIdeaClick: (IdeaMemoryEntity) -> Unit,
     onTogglePin: (IdeaMemoryEntity) -> Unit,
     onDeleteIdea: (IdeaMemoryEntity) -> Unit,
+    onRemoveAttachment: (IdeaAttachmentEntity) -> Unit = {},
+    onReplaceAttachment: ((IdeaAttachmentEntity, IdeaAttachmentEntity) -> Unit)? = null,
+    onScanAttachmentOcr: ((Uri) -> Unit)? = null,
+    onAttachmentStatus: (String) -> Unit = {},
     onCopyToSaveAnything: (IdeaMemoryEntity) -> Unit,
     onMoveToSaveAnything: (IdeaMemoryEntity) -> Unit,
     onCreateTaskFromIdea: (IdeaMemoryEntity) -> Unit,
     onAddIdeaClick: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var quickCaptureText by remember { mutableStateOf("") }
     var deleteCandidate by remember { mutableStateOf<IdeaMemoryEntity?>(null) }
+    var removeAttachmentCandidate by remember { mutableStateOf<IdeaAttachmentEntity?>(null) }
+    var previewingSet by remember { mutableStateOf<Pair<List<IdeaAttachmentEntity>, Int>?>(null) }
+    var replaceTarget by remember { mutableStateOf<IdeaAttachmentEntity?>(null) }
+
+    val replacePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val oldTarget = replaceTarget
+        replaceTarget = null
+        if (uri != null && oldTarget != null && onReplaceAttachment != null) {
+            scope.launch {
+                val siblings = attachmentsByIdeaId[oldTarget.ideaId].orEmpty()
+                val existingSigs = siblings
+                    .filterNot { it.id == oldTarget.id }
+                    .mapNotNull { it.contentSignature.takeIf { s -> s.isNotBlank() } }
+                    .toSet()
+                when (val result = IdeaAttachmentHelper.stageAttachment(
+                    context = context,
+                    uri = uri,
+                    requestedType = oldTarget.attachmentType,
+                    existingSignatures = existingSigs,
+                    ideaId = oldTarget.ideaId
+                )) {
+                    is AttachmentStageResult.Success -> {
+                        onReplaceAttachment(oldTarget, result.attachment)
+                        onAttachmentStatus("Replaced with \"${result.attachment.fileName}\"")
+                    }
+                    is AttachmentStageResult.Duplicate -> {
+                        onAttachmentStatus("That file is already attached to this idea.")
+                    }
+                    is AttachmentStageResult.InsufficientStorage -> {
+                        onAttachmentStatus("Not enough storage for \"${result.fileName}\".")
+                    }
+                    is AttachmentStageResult.Error -> {
+                        onAttachmentStatus(result.message)
+                    }
+                }
+            }
+        }
+    }
+
+    fun launchReplace(att: IdeaAttachmentEntity) {
+        replaceTarget = att
+        val mimeFilter = when (att.attachmentType) {
+            AttachmentType.PHOTO -> arrayOf("image/*")
+            AttachmentType.VIDEO -> arrayOf("video/*")
+            AttachmentType.AUDIO -> arrayOf("audio/*")
+            AttachmentType.DOCUMENT -> arrayOf("*/*")
+        }
+        replacePickerLauncher.launch(mimeFilter)
+    }
+
+    fun launchOcr(att: IdeaAttachmentEntity) {
+        val uri = IdeaAttachmentHelper.resolveViewableUri(context, att)
+        if (uri != null && onScanAttachmentOcr != null) {
+            previewingSet = null
+            onScanAttachmentOcr(uri)
+        } else {
+            onAttachmentStatus("Could not open image for OCR scanning.")
+        }
+    }
 
     val availableFolders = remember(allIdeas) {
         allIdeas.map { it.folderName.ifBlank { "General" } }.distinct().sorted()
@@ -312,10 +394,27 @@ fun IdeasMemoryScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(ideas, key = { it.id }) { idea ->
+                    val entryAttachments = attachmentsByIdeaId[idea.id].orEmpty()
                     IdeaMemoryCard(
                         idea = idea,
+                        attachments = entryAttachments,
                         onClick = { onIdeaClick(idea) },
                         onTogglePin = { onTogglePin(idea) },
+                        onOpenAttachment = { att ->
+                            val idx = entryAttachments.indexOfFirst { it.id == att.id }.coerceAtLeast(0)
+                            previewingSet = entryAttachments to idx
+                        },
+                        onShareAttachment = { att ->
+                            val res = IdeaAttachmentHelper.shareAttachment(context, att)
+                            if (!res.success && !res.message.isNullOrBlank()) {
+                                onAttachmentStatus(res.message)
+                            }
+                        },
+                        onReplaceAttachment = if (onReplaceAttachment != null) ::launchReplace else null,
+                        onScanTextAttachment = if (onScanAttachmentOcr != null) ::launchOcr else null,
+                        onRequestRemoveAttachment = { att ->
+                            removeAttachmentCandidate = att
+                        },
                         onCopyToSaveAnything = { onCopyToSaveAnything(idea) },
                         onMoveToSaveAnything = { onMoveToSaveAnything(idea) },
                         onCreateTaskFromIdea = { onCreateTaskFromIdea(idea) },
@@ -327,10 +426,19 @@ fun IdeasMemoryScreen(
     }
 
     deleteCandidate?.let { target ->
+        val attachCount = attachmentsByIdeaId[target.id]?.size ?: 0
         AlertDialog(
             onDismissRequest = { deleteCandidate = null },
             title = { Text("Delete entry?") },
-            text = { Text("\"${target.title}\" will be deleted from Ideas & Memory.") },
+            text = {
+                Text(
+                    if (attachCount > 0) {
+                        "\"${target.title}\" and its $attachCount attachment(s) will be deleted from Ideas & Memory."
+                    } else {
+                        "\"${target.title}\" will be deleted from Ideas & Memory."
+                    }
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = {
@@ -349,14 +457,58 @@ fun IdeasMemoryScreen(
             }
         )
     }
+
+    removeAttachmentCandidate?.let { target ->
+        ConfirmRemoveAttachmentDialog(
+            attachment = target,
+            onDismiss = { removeAttachmentCandidate = null },
+            onConfirm = {
+                removeAttachmentCandidate = null
+                onRemoveAttachment(target)
+            }
+        )
+    }
+
+    previewingSet?.let { (items, startIndex) ->
+        UnifiedAttachmentPreviewDialog(
+            attachments = items,
+            initialIndex = startIndex,
+            onDismiss = { previewingSet = null },
+            onShare = { target ->
+                val res = IdeaAttachmentHelper.shareAttachment(context, target)
+                if (!res.success && !res.message.isNullOrBlank()) {
+                    onAttachmentStatus(res.message)
+                }
+            },
+            onOpenExternally = { target ->
+                val res = IdeaAttachmentHelper.openAttachmentExternally(context, target)
+                if (!res.success && !res.message.isNullOrBlank()) {
+                    onAttachmentStatus(res.message)
+                }
+            },
+            onReplace = if (onReplaceAttachment != null) ::launchReplace else null,
+            onScanText = if (onScanAttachmentOcr != null) ::launchOcr else null,
+            onRemove = { target ->
+                onRemoveAttachment(target)
+                val updated = items.filterNot { it.id == target.id }
+                previewingSet = if (updated.isEmpty()) null else updated to startIndex.coerceAtMost(updated.lastIndex)
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun IdeaMemoryCard(
     idea: IdeaMemoryEntity,
+    attachments: List<IdeaAttachmentEntity>,
     onClick: () -> Unit,
     onTogglePin: () -> Unit,
+    onOpenAttachment: (IdeaAttachmentEntity) -> Unit,
+    onShareAttachment: (IdeaAttachmentEntity) -> Unit,
+    onReplaceAttachment: ((IdeaAttachmentEntity) -> Unit)? = null,
+    onScanTextAttachment: ((IdeaAttachmentEntity) -> Unit)? = null,
+    onRequestRemoveAttachment: (IdeaAttachmentEntity) -> Unit,
     onCopyToSaveAnything: () -> Unit,
     onMoveToSaveAnything: () -> Unit,
     onCreateTaskFromIdea: () -> Unit,
@@ -445,6 +597,32 @@ private fun IdeaMemoryCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
+                    }
+
+                    if (attachments.isNotEmpty()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AttachFile,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = "${attachments.size}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -535,6 +713,17 @@ private fun IdeaMemoryCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (attachments.isNotEmpty()) {
+                IdeaCardAttachmentsPreview(
+                    attachments = attachments,
+                    onOpenAttachment = onOpenAttachment,
+                    onShareAttachment = onShareAttachment,
+                    onReplaceAttachment = onReplaceAttachment,
+                    onScanTextAttachment = onScanTextAttachment,
+                    onRequestRemoveAttachment = onRequestRemoveAttachment
                 )
             }
 

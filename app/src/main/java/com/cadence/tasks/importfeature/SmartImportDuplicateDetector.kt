@@ -86,6 +86,9 @@ object SmartImportDuplicateDetector {
                 }
                 match?.let { "Matches existing person: \"${it.name}\"" }
             }
+
+            SmartImportItemCategory.IDEA,
+            SmartImportItemCategory.SAVED_ITEM -> null
         }
     }
 

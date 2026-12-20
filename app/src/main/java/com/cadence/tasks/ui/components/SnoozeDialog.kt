@@ -7,10 +7,15 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -35,7 +40,16 @@ fun SnoozeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Snooze Reminder") },
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        icon = {
+            Icon(
+                imageVector = Icons.Outlined.Snooze,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = { Text("Snooze Reminder", style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -48,9 +62,13 @@ fun SnoozeDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf(5, 10, 15, 30).forEach { mins ->
-                        FilledTonalButton(onClick = { onSelectMinutes(mins) }) {
-                            Text("$mins min")
+                    listOf(5, 10, 15, 30, 60).forEach { mins ->
+                        val label = if (mins == 60) "1 hr" else "$mins min"
+                        FilledTonalButton(
+                            onClick = { onSelectMinutes(mins) },
+                            shape = CircleShape
+                        ) {
+                            Text(label)
                         }
                     }
                 }
@@ -62,6 +80,7 @@ fun SnoozeDialog(
                     },
                     label = { Text("Custom minutes (1–240)") },
                     singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -69,12 +88,13 @@ fun SnoozeDialog(
         },
         confirmButton = {
             Button(
+                shape = CircleShape,
                 onClick = {
                     val mins = customMinutes.toIntOrNull()?.coerceIn(1, 240) ?: 10
                     onSelectMinutes(mins)
                 }
             ) {
-                Text("Apply Custom")
+                Text("Snooze")
             }
         },
         dismissButton = {

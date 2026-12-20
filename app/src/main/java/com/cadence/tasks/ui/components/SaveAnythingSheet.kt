@@ -119,6 +119,12 @@ private enum class RemindLaterPreset(val label: String) {
     NEXT_WEEK("Next week")
 }
 
+enum class SaveShareDestination(val label: String) {
+    SAVED("Saved Items"),
+    IDEA("Ideas"),
+    TASK("Tasks")
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SaveAnythingSheet(
@@ -135,6 +141,8 @@ fun SaveAnythingSheet(
         soundEnabled: Boolean,
         vibrationEnabled: Boolean
     ) -> Unit,
+    onSaveAsIdea: ((title: String, content: String, tagsCsv: String, categoryName: String) -> Unit)? = null,
+    onSaveAsTask: ((title: String, notes: String, dueAtMillis: Long?, reminderMode: ReminderMode, soundEnabled: Boolean, vibrationEnabled: Boolean) -> Unit)? = null,
     onCancelReminder: ((SavedItemEntity) -> Unit)? = null,
     onDelete: ((SavedItemEntity, Boolean) -> Unit)? = null,
     onOpenUrl: ((String) -> Unit)? = null
@@ -183,6 +191,9 @@ fun SaveAnythingSheet(
     }
     var thumbnailPath by remember(existingItem?.id, incomingShare?.nonce) {
         mutableStateOf(existingItem?.thumbnailPath)
+    }
+    var destination by remember(existingItem?.id, incomingShare?.nonce) {
+        mutableStateOf(SaveShareDestination.SAVED)
     }
 
     val tags = remember(existingItem?.id, incomingShare?.nonce) {
@@ -369,11 +380,40 @@ fun SaveAnythingSheet(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Detected ${contentType.label} content from Share menu. Review details or set an optional reminder below.",
+                        text = "Detected ${contentType.label} content from Share menu. Choose where to save it below.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(12.dp)
                     )
+                }
+            }
+
+            if (existingItem == null && (onSaveAsIdea != null || onSaveAsTask != null)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Save To",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        SaveShareDestination.entries.forEach { dest ->
+                            val enabled = when (dest) {
+                                SaveShareDestination.SAVED -> true
+                                SaveShareDestination.IDEA -> onSaveAsIdea != null
+                                SaveShareDestination.TASK -> onSaveAsTask != null
+                            }
+                            if (enabled) {
+                                FilterChip(
+                                    selected = destination == dest,
+                                    onClick = { destination = dest },
+                                    label = { Text(dest.label) }
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -813,35 +853,71 @@ fun SaveAnythingSheet(
 
                         val reminderAt = computeReminderMillis()
                         val effectiveMode = if (reminderAt != null) reminderMode else ReminderMode.NONE
+                        val combinedContent = buildString {
+                            if (normalizedUrl.isNotBlank()) append(normalizedUrl)
+                            if (note.isNotBlank()) {
+                                if (isNotEmpty()) append("\n\n")
+                                append(note.trim())
+                            } else if (sharedText.isNotBlank() && isEmpty()) {
+                                append(sharedText.trim())
+                            }
+                        }
 
-                        onSave(
-                            SavedItemEntity(
-                                id = existingItem?.id ?: 0L,
-                                title = resolvedTitle,
-                                url = normalizedUrl,
-                                note = note.trim(),
-                                sharedText = sharedText,
-                                contentType = contentType,
-                                categoryName = categoryName.trim().ifBlank { "General" },
-                                tagsCsv = tags.joinToString(","),
-                                thumbnailPath = thumbnailPath,
-                                isPinned = isPinned,
-                                isViewed = isViewed,
-                                linkedTaskId = existingItem?.linkedTaskId,
-                                createdAtMillis = existingItem?.createdAtMillis ?: System.currentTimeMillis(),
-                                updatedAtMillis = System.currentTimeMillis()
-                            ),
-                            reminderAt,
-                            effectiveMode,
-                            soundEnabled,
-                            vibrationEnabled
-                        )
+                        when {
+                            existingItem == null && destination == SaveShareDestination.IDEA && onSaveAsIdea != null -> {
+                                onSaveAsIdea(
+                                    resolvedTitle,
+                                    combinedContent,
+                                    tags.joinToString(","),
+                                    categoryName.trim().ifBlank { "General" }
+                                )
+                            }
+                            existingItem == null && destination == SaveShareDestination.TASK && onSaveAsTask != null -> {
+                                onSaveAsTask(
+                                    resolvedTitle,
+                                    combinedContent,
+                                    reminderAt,
+                                    effectiveMode,
+                                    soundEnabled,
+                                    vibrationEnabled
+                                )
+                            }
+                            else -> {
+                                onSave(
+                                    SavedItemEntity(
+                                        id = existingItem?.id ?: 0L,
+                                        title = resolvedTitle,
+                                        url = normalizedUrl,
+                                        note = note.trim(),
+                                        sharedText = sharedText,
+                                        contentType = contentType,
+                                        categoryName = categoryName.trim().ifBlank { "General" },
+                                        tagsCsv = tags.joinToString(","),
+                                        thumbnailPath = thumbnailPath,
+                                        isPinned = isPinned,
+                                        isViewed = isViewed,
+                                        linkedTaskId = existingItem?.linkedTaskId,
+                                        createdAtMillis = existingItem?.createdAtMillis ?: System.currentTimeMillis(),
+                                        updatedAtMillis = System.currentTimeMillis()
+                                    ),
+                                    reminderAt,
+                                    effectiveMode,
+                                    soundEnabled,
+                                    vibrationEnabled
+                                )
+                            }
+                        }
                     },
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(100.dp)
                 ) {
                     Text(
-                        text = if (reminderChoice == SaveReminderChoice.SAVE_ONLY) "Save Only" else "Save & Remind",
+                        text = when {
+                            existingItem == null && destination == SaveShareDestination.IDEA -> "Save to Ideas"
+                            existingItem == null && destination == SaveShareDestination.TASK -> "Create Task"
+                            reminderChoice == SaveReminderChoice.SAVE_ONLY -> "Save Only"
+                            else -> "Save & Remind"
+                        },
                         fontWeight = FontWeight.Bold
                     )
                 }

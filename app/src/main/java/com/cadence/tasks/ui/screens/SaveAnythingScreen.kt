@@ -70,7 +70,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +81,7 @@ import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.local.TaskWithDetails
 import com.cadence.tasks.data.model.SavedContentType
 import com.cadence.tasks.domain.SaveAnythingParser
+import com.cadence.tasks.ui.theme.TymoraTheme
 import com.cadence.tasks.ui.viewmodel.SavedFilterState
 import java.io.File
 import java.time.Instant
@@ -490,24 +490,25 @@ private fun SavedItemCard(
         }
     }
 
+    val extendedColors = TymoraTheme.colors
     val (badgeContainer, badgeText, typeIcon) = when (item.contentType) {
         SavedContentType.YOUTUBE -> Triple(
-            Color(0xFFFEE2E2), Color(0xFF991B1B), Icons.Rounded.PlayCircle
+            extendedColors.catPeach, extendedColors.onCatPeach, Icons.Rounded.PlayCircle
         )
         SavedContentType.INSTAGRAM -> Triple(
-            Color(0xFFF3E8FF), Color(0xFF6B21A8), Icons.Rounded.PlayCircle
+            MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, Icons.Rounded.PlayCircle
         )
         SavedContentType.WEBSITE -> Triple(
-            MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer, Icons.Rounded.Public
+            extendedColors.catSky, extendedColors.onCatSky, Icons.Rounded.Public
         )
         SavedContentType.IMAGE -> Triple(
-            MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, Icons.Rounded.Image
+            extendedColors.catSage, extendedColors.onCatSage, Icons.Rounded.Image
         )
         SavedContentType.QUOTE -> Triple(
-            MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer, Icons.Rounded.FormatQuote
+            extendedColors.catAmber, extendedColors.onCatAmber, Icons.Rounded.FormatQuote
         )
         else -> Triple(
-            MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, Icons.Rounded.Description
+            MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant, Icons.Rounded.Description
         )
     }
 
