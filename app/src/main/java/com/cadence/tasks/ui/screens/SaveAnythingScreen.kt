@@ -20,12 +20,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
@@ -57,11 +57,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +81,10 @@ import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.local.TaskWithDetails
 import com.cadence.tasks.data.model.SavedContentType
 import com.cadence.tasks.domain.SaveAnythingParser
+import com.cadence.tasks.ui.components.CompactQuickInputField
+import com.cadence.tasks.ui.components.DirectionAwareCollapsibleLayout
+import com.cadence.tasks.ui.components.ExpandableCompactSearchBar
+import com.cadence.tasks.ui.components.rememberDirectionAwareCollapsibleController
 import com.cadence.tasks.ui.theme.TymoraTheme
 import com.cadence.tasks.ui.viewmodel.SavedFilterState
 import java.io.File
@@ -116,8 +120,17 @@ fun SaveAnythingScreen(
     onAddClick: () -> Unit
 ) {
     var quickUrlInput by remember { mutableStateOf("") }
+    var isSearchExpanded by remember { mutableStateOf(filterState.searchQuery.isNotBlank()) }
+    val collapseController = rememberDirectionAwareCollapsibleController()
+    val listState = rememberLazyListState()
     var deleteCandidate by remember { mutableStateOf<SavedItemEntity?>(null) }
     var moveCandidate by remember { mutableStateOf<SavedItemEntity?>(null) }
+
+    LaunchedEffect(filterState.searchQuery) {
+        if (filterState.searchQuery.isNotBlank() && !isSearchExpanded) {
+            isSearchExpanded = true
+        }
+    }
 
     val tasksById = remember(allTasks) {
         allTasks.associate { it.task.id to it.task }
@@ -135,227 +148,262 @@ fun SaveAnythingScreen(
         filterState.pinnedOnly ||
         filterState.unviewedOnly
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Save Anything",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Videos, reels, articles, quotes & images · Offline library",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            FilledTonalButton(
-                onClick = onAddClick,
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Save")
-            }
+    fun submitQuickUrl() {
+        val trimmed = quickUrlInput.trim()
+        if (trimmed.isNotBlank()) {
+            onQuickSaveInput(trimmed)
+            quickUrlInput = ""
         }
+    }
 
-        // Fast URL / Link / Note Quick-Save Bar (Save only, zero reminders)
-        OutlinedTextField(
-            value = quickUrlInput,
-            onValueChange = { quickUrlInput = it },
-            placeholder = { Text("Paste a link (YouTube, Instagram, web) or quote...") },
-            leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-            trailingIcon = {
-                if (quickUrlInput.isNotBlank()) {
-                    IconButton(
-                        onClick = {
-                            onQuickSaveInput(quickUrlInput.trim())
-                            quickUrlInput = ""
+    DirectionAwareCollapsibleLayout(
+        controller = collapseController,
+        listState = listState,
+        modifier = Modifier.fillMaxSize(),
+        header = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Header with compact Search icon button + Save button
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Save Anything",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Videos, reels, articles, quotes & images · Offline library",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = {
+                                if (isSearchExpanded) {
+                                    onSearchChange("")
+                                    isSearchExpanded = false
+                                } else {
+                                    collapseController.expand()
+                                    isSearchExpanded = true
+                                }
+                            },
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = if (isSearchExpanded) "Hide search" else "Search saved items",
+                                tint = if (isSearchExpanded || filterState.searchQuery.isNotBlank()) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
                         }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Send,
-                            contentDescription = "Save only (no reminder)",
-                            tint = MaterialTheme.colorScheme.primary
+                        Spacer(Modifier.width(4.dp))
+                        FilledTonalButton(
+                            onClick = onAddClick,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Save")
+                        }
+                    }
+                }
+
+                // Compact Quick Add Input Box (above Search)
+                CompactQuickInputField(
+                    value = quickUrlInput,
+                    onValueChange = { quickUrlInput = it },
+                    placeholder = "Paste a link or quote...",
+                    leadingIcon = Icons.Rounded.Link,
+                    leadingIconTint = MaterialTheme.colorScheme.primary,
+                    singleLine = true,
+                    onSubmit = ::submitQuickUrl,
+                    trailingIcon = if (quickUrlInput.isNotBlank()) {
+                        {
+                            IconButton(
+                                onClick = ::submitQuickUrl,
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Send,
+                                    contentDescription = "Save only (no reminder)",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    } else null,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                // Expandable compact search bar (revealed by tapping Search icon)
+                ExpandableCompactSearchBar(
+                    visible = isSearchExpanded,
+                    query = filterState.searchQuery,
+                    onQueryChange = onSearchChange,
+                    placeholder = "Search title, URL, note, or tags...",
+                    onClose = { isSearchExpanded = false },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp)
+                )
+
+                // Content type & status filters
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            selected = filterState.pinnedOnly,
+                            onClick = onTogglePinnedOnly,
+                            label = { Text("Pinned") },
+                            leadingIcon = { Icon(Icons.Rounded.PushPin, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = filterState.unviewedOnly,
+                            onClick = onToggleUnviewedOnly,
+                            label = { Text("Unviewed") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = filterState.contentType == null,
+                            onClick = { onContentTypeChange(null) },
+                            label = { Text("All (${allItems.size})") }
+                        )
+                    }
+                    items(SavedContentType.entries) { type ->
+                        FilterChip(
+                            selected = filterState.contentType == type,
+                            onClick = {
+                                onContentTypeChange(if (filterState.contentType == type) null else type)
+                            },
+                            label = { Text(type.label) }
                         )
                     }
                 }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        )
 
-        Spacer(Modifier.height(8.dp))
-
-        // Search Bar
-        OutlinedTextField(
-            value = filterState.searchQuery,
-            onValueChange = onSearchChange,
-            placeholder = { Text("Search title, URL, note, or tags...") },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-            trailingIcon = {
-                if (filterState.searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchChange("") }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Clear search")
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        )
-
-        // Content type & status filters
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            item {
-                FilterChip(
-                    selected = filterState.pinnedOnly,
-                    onClick = onTogglePinnedOnly,
-                    label = { Text("Pinned") },
-                    leadingIcon = { Icon(Icons.Rounded.PushPin, contentDescription = null, modifier = Modifier.size(14.dp)) }
-                )
-            }
-            item {
-                FilterChip(
-                    selected = filterState.unviewedOnly,
-                    onClick = onToggleUnviewedOnly,
-                    label = { Text("Unviewed") }
-                )
-            }
-            item {
-                FilterChip(
-                    selected = filterState.contentType == null,
-                    onClick = { onContentTypeChange(null) },
-                    label = { Text("All (${allItems.size})") }
-                )
-            }
-            items(SavedContentType.entries) { type ->
-                FilterChip(
-                    selected = filterState.contentType == type,
-                    onClick = {
-                        onContentTypeChange(if (filterState.contentType == type) null else type)
-                    },
-                    label = { Text(type.label) }
-                )
-            }
-        }
-
-        if (availableCategories.size > 1 || availableTags.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(availableCategories) { cat ->
-                    FilterChip(
-                        selected = filterState.categoryName?.equals(cat, ignoreCase = true) == true,
-                        onClick = {
-                            onCategoryChange(if (filterState.categoryName?.equals(cat, ignoreCase = true) == true) null else cat)
-                        },
-                        label = { Text(cat) },
-                        leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(14.dp)) }
-                    )
-                }
-                items(availableTags) { tag ->
-                    FilterChip(
-                        selected = filterState.tag?.equals(tag, ignoreCase = true) == true,
-                        onClick = {
-                            onTagChange(if (filterState.tag?.equals(tag, ignoreCase = true) == true) null else tag)
-                        },
-                        label = { Text("#$tag") }
-                    )
-                }
-            }
-        }
-
-        if (items.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Bookmarks,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                        modifier = Modifier.size(56.dp)
-                    )
-                    Text(
-                        text = if (hasActiveFilter) "No matching saved items" else "Your Save Anything library is empty",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = if (hasActiveFilter) {
-                            "Try clearing filters or searching with different keywords."
-                        } else {
-                            "Share links or images directly from YouTube, Instagram, Chrome, or other apps—or paste links and quotes above with optional reminders."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (hasActiveFilter) {
-                        TextButton(onClick = onClearFilters) { Text("Clear all filters") }
-                    } else {
-                        Button(onClick = onAddClick, shape = RoundedCornerShape(12.dp)) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Save First Item")
+                if (availableCategories.size > 1 || availableTags.isNotEmpty()) {
+                    LazyRow(
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(availableCategories) { cat ->
+                            FilterChip(
+                                selected = filterState.categoryName?.equals(cat, ignoreCase = true) == true,
+                                onClick = {
+                                    onCategoryChange(if (filterState.categoryName?.equals(cat, ignoreCase = true) == true) null else cat)
+                                },
+                                label = { Text(cat) },
+                                leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            )
+                        }
+                        items(availableTags) { tag ->
+                            FilterChip(
+                                selected = filterState.tag?.equals(tag, ignoreCase = true) == true,
+                                onClick = {
+                                    onTagChange(if (filterState.tag?.equals(tag, ignoreCase = true) == true) null else tag)
+                                },
+                                label = { Text("#$tag") }
+                            )
                         }
                     }
                 }
             }
-        } else {
+        },
+        content = {
             LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 92.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(items, key = { it.id }) { item ->
-                    SavedItemCard(
-                        item = item,
-                        linkedTask = item.linkedTaskId?.let { tasksById[it] },
-                        onClick = { onItemClick(item) },
-                        onOpenUrl = {
-                            if (item.url.isNotBlank()) onOpenUrl(item.url)
-                        },
-                        onTogglePin = { onTogglePin(item) },
-                        onToggleViewed = { onToggleViewed(item) },
-                        onCancelReminder = { onCancelReminder(item) },
-                        onCopyToIdeas = { onCopyToIdeas(item) },
-                        onMoveToIdeas = {
-                            if (item.linkedTaskId != null) {
-                                moveCandidate = item
-                            } else {
-                                onMoveToIdeas(item, false)
+                if (items.isEmpty()) {
+                    item(key = "saved_empty_state") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bookmarks,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                                    modifier = Modifier.size(56.dp)
+                                )
+                                Text(
+                                    text = if (hasActiveFilter) "No matching saved items" else "Your Save Anything library is empty",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = if (hasActiveFilter) {
+                                        "Try clearing filters or searching with different keywords."
+                                    } else {
+                                        "Share links or images directly from YouTube, Instagram, Chrome, or other apps—or paste links and quotes above with optional reminders."
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (hasActiveFilter) {
+                                    TextButton(onClick = onClearFilters) { Text("Clear all filters") }
+                                } else {
+                                    Button(onClick = onAddClick, shape = RoundedCornerShape(12.dp)) {
+                                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Save First Item")
+                                    }
+                                }
                             }
-                        },
-                        onConvertToTask = { onConvertToTask(item) },
-                        onDelete = { deleteCandidate = item }
-                    )
+                        }
+                    }
+                } else {
+                    items(items, key = { it.id }) { item ->
+                        SavedItemCard(
+                            item = item,
+                            linkedTask = item.linkedTaskId?.let { tasksById[it] },
+                            onClick = { onItemClick(item) },
+                            onOpenUrl = {
+                                if (item.url.isNotBlank()) onOpenUrl(item.url)
+                            },
+                            onTogglePin = { onTogglePin(item) },
+                            onToggleViewed = { onToggleViewed(item) },
+                            onCancelReminder = { onCancelReminder(item) },
+                            onCopyToIdeas = { onCopyToIdeas(item) },
+                            onMoveToIdeas = {
+                                if (item.linkedTaskId != null) {
+                                    moveCandidate = item
+                                } else {
+                                    onMoveToIdeas(item, false)
+                                }
+                            },
+                            onConvertToTask = { onConvertToTask(item) },
+                            onDelete = { deleteCandidate = item }
+                        )
+                    }
                 }
             }
         }
-    }
+    )
 
     deleteCandidate?.let { target ->
         val hasLinked = target.linkedTaskId != null && tasksById[target.linkedTaskId] != null

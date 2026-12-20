@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,26 +30,25 @@ import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Group
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Stars
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,7 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +67,9 @@ import com.cadence.tasks.data.local.PersonEntity
 import com.cadence.tasks.data.model.EventType
 import com.cadence.tasks.data.model.RecurrenceType
 import com.cadence.tasks.domain.OccasionCalculator
+import com.cadence.tasks.ui.components.DirectionAwareCollapsibleLayout
+import com.cadence.tasks.ui.components.ExpandableCompactSearchBar
+import com.cadence.tasks.ui.components.rememberDirectionAwareCollapsibleController
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -91,10 +93,18 @@ fun PeopleEventsScreen(
     subTabNonce: Long = 0L
 ) {
     var selectedTab by remember { mutableIntStateOf(initialSubTab.coerceIn(0, 1)) }
-    androidx.compose.runtime.LaunchedEffect(subTabNonce, initialSubTab) {
+    val collapseController = rememberDirectionAwareCollapsibleController()
+    val peopleListState = rememberLazyListState()
+    val eventsListState = rememberLazyListState()
+    LaunchedEffect(subTabNonce, initialSubTab) {
         selectedTab = initialSubTab.coerceIn(0, 1)
+        collapseController.expand()
+    }
+    LaunchedEffect(selectedTab) {
+        collapseController.expand()
     }
     var searchQuery by remember { mutableStateOf("") }
+    var isSearchExpanded by remember { mutableStateOf(false) }
     var selectedEventType by remember { mutableStateOf<EventType?>(null) }
 
     val today = remember { LocalDate.now() }
@@ -164,112 +174,128 @@ fun PeopleEventsScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        SecondaryTabRow(selectedTabIndex = selectedTab) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                text = { Text("People & Birthdays (${people.size})") },
-                icon = { Icon(Icons.Rounded.Cake, contentDescription = null, modifier = Modifier.size(18.dp)) }
-            )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                text = { Text("Important Events (${events.size})") },
-                icon = { Icon(Icons.Rounded.Event, contentDescription = null, modifier = Modifier.size(18.dp)) }
-            )
-        }
+    val activeListState = if (selectedTab == 0) peopleListState else eventsListState
 
-        // Search Bar & Action
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = {
-                    Text(if (selectedTab == 0) "Search people, gifts, notes..." else "Search events or people...")
-                },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier.weight(1f)
-            )
+    DirectionAwareCollapsibleLayout(
+        controller = collapseController,
+        listState = activeListState,
+        modifier = Modifier.fillMaxSize(),
+        header = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Compact People heading row with Search icon, Smart Import, and Add button
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "People",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
 
-            if (onSmartImportClick != null) {
-                FilledTonalIconButton(onClick = onSmartImportClick) {
-                    Icon(
-                        imageVector = Icons.Rounded.DocumentScanner,
-                        contentDescription = "Smart Import from image"
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        IconButton(
+                            onClick = {
+                                if (isSearchExpanded) {
+                                    searchQuery = ""
+                                    isSearchExpanded = false
+                                } else {
+                                    collapseController.expand()
+                                    isSearchExpanded = true
+                                }
+                            },
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = if (isSearchExpanded) "Hide search" else "Search people or events",
+                                tint = if (isSearchExpanded || searchQuery.isNotBlank()) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+
+                        if (onSmartImportClick != null) {
+                            FilledTonalIconButton(
+                                onClick = onSmartImportClick,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DocumentScanner,
+                                    contentDescription = "Smart Import from image",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+
+                        FilledTonalButton(
+                            onClick = {
+                                if (selectedTab == 0) onAddPersonClick()
+                                else onAddEventClick()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (selectedTab == 0) "Add Person" else "Add Event")
+                        }
+                    }
+                }
+
+                // Expandable compact search bar (revealed by tapping Search icon)
+                ExpandableCompactSearchBar(
+                    visible = isSearchExpanded,
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = if (selectedTab == 0) "Search people, gifts, notes..." else "Search events or people...",
+                    onClose = { isSearchExpanded = false },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)
+                )
+
+                // People & Birthdays / Important Events section tabs (scrolls naturally with content)
+                SecondaryTabRow(selectedTabIndex = selectedTab) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        text = {
+                            Text(
+                                text = "People & Birthdays (${people.size})",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        icon = { Icon(Icons.Rounded.Cake, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        text = {
+                            Text(
+                                text = "Important Events (${events.size})",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        icon = { Icon(Icons.Rounded.Event, contentDescription = null, modifier = Modifier.size(16.dp)) }
                     )
                 }
-            }
 
-            Button(
-                onClick = {
-                    if (selectedTab == 0) onAddPersonClick()
-                    else onAddEventClick()
-                }
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(if (selectedTab == 0) "Add Person" else "Add Event")
-            }
-        }
-
-        if (selectedTab == 0) {
-            // Birthdays & People Tab
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Upcoming Birthday Banner (if any in next 30 days)
-                val upcomingSoon = peopleWithCountdown.filter { it.daysRemaining != null && it.daysRemaining in 0..30 }
-                if (upcomingSoon.isNotEmpty()) {
-                    item {
-                        UpcomingBanner(
-                            title = "Upcoming Birthdays (Next 30 Days)",
-                            icon = Icons.Rounded.Cake,
-                            items = upcomingSoon.map {
-                                "${it.person.name}: ${OccasionCalculator.formatBirthdayCountdown(it.daysRemaining!!)}"
-                            }
-                        )
-                    }
-                }
-
-                if (filteredPeople.isEmpty()) {
-                    item {
-                        EmptyStateCard(
-                            message = if (searchQuery.isNotBlank()) "No people match '$searchQuery'"
-                            else "No people added yet. Tap '+ Add Person' to remember birthdays and gift ideas!",
-                            icon = Icons.Rounded.Group
-                        )
-                    }
-                } else {
-                    items(filteredPeople, key = { it.person.id }) { item ->
-                        PersonCard(
-                            item = item,
-                            onClick = { onEditPersonClick(item.person) }
-                        )
-                    }
-                }
-
-                item { Spacer(Modifier.height(80.dp)) }
-            }
-        } else {
-            // Events Tab
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Event Type Filter Chips
-                item {
+                // Event type filter chips on Important Events tab
+                if (selectedTab == 1) {
                     LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -289,42 +315,94 @@ fun PeopleEventsScreen(
                         }
                     }
                 }
-
-                // Upcoming Events Banner
-                val upcomingEvents = eventsWithCountdown.filter { it.daysRemaining in 0..30 }
-                if (upcomingEvents.isNotEmpty()) {
-                    item {
-                        UpcomingBanner(
-                            title = "Upcoming Events (Next 30 Days)",
-                            icon = Icons.Rounded.CalendarMonth,
-                            items = upcomingEvents.map {
-                                "${it.eventWithPerson.event.title}: ${OccasionCalculator.formatEventCountdown(it.daysRemaining)}"
-                            }
-                        )
+            }
+        },
+        content = {
+            if (selectedTab == 0) {
+                // Birthdays & People Tab
+                LazyColumn(
+                    state = peopleListState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Upcoming Birthday Banner (if any in next 30 days)
+                    val upcomingSoon = peopleWithCountdown.filter { it.daysRemaining != null && it.daysRemaining in 0..30 }
+                    if (upcomingSoon.isNotEmpty()) {
+                        item {
+                            UpcomingBanner(
+                                title = "Upcoming Birthdays (Next 30 Days)",
+                                icon = Icons.Rounded.Cake,
+                                items = upcomingSoon.map {
+                                    "${it.person.name}: ${OccasionCalculator.formatBirthdayCountdown(it.daysRemaining!!)}"
+                                }
+                            )
+                        }
                     }
+
+                    if (filteredPeople.isEmpty()) {
+                        item {
+                            EmptyStateCard(
+                                message = if (searchQuery.isNotBlank()) "No people match '$searchQuery'"
+                                else "No people added yet. Tap '+ Add Person' to remember birthdays and gift ideas!",
+                                icon = Icons.Rounded.Group
+                            )
+                        }
+                    } else {
+                        items(filteredPeople, key = { it.person.id }) { item ->
+                            PersonCard(
+                                item = item,
+                                onClick = { onEditPersonClick(item.person) }
+                            )
+                        }
+                    }
+
+                    item { Spacer(Modifier.height(80.dp)) }
                 }
+            } else {
+                // Events Tab
+                LazyColumn(
+                    state = eventsListState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Upcoming Events Banner
+                    val upcomingEvents = eventsWithCountdown.filter { it.daysRemaining in 0..30 }
+                    if (upcomingEvents.isNotEmpty()) {
+                        item {
+                            UpcomingBanner(
+                                title = "Upcoming Events (Next 30 Days)",
+                                icon = Icons.Rounded.CalendarMonth,
+                                items = upcomingEvents.map {
+                                    "${it.eventWithPerson.event.title}: ${OccasionCalculator.formatEventCountdown(it.daysRemaining)}"
+                                }
+                            )
+                        }
+                    }
 
-                if (filteredEvents.isEmpty()) {
-                    item {
-                        EmptyStateCard(
-                            message = if (searchQuery.isNotBlank()) "No events match your filter"
-                            else "No events scheduled yet. Tap '+ Add Event' to save anniversaries and occasions!",
-                            icon = Icons.Rounded.Event
-                        )
+                    if (filteredEvents.isEmpty()) {
+                        item {
+                            EmptyStateCard(
+                                message = if (searchQuery.isNotBlank()) "No events match your filter"
+                                else "No events scheduled yet. Tap '+ Add Event' to save anniversaries and occasions!",
+                                icon = Icons.Rounded.Event
+                            )
+                        }
+                    } else {
+                        items(filteredEvents, key = { it.eventWithPerson.event.id }) { item ->
+                            EventCard(
+                                item = item,
+                                onClick = { onEditEventClick(item.eventWithPerson) }
+                            )
+                        }
                     }
-                } else {
-                    items(filteredEvents, key = { it.eventWithPerson.event.id }) { item ->
-                        EventCard(
-                            item = item,
-                            onClick = { onEditEventClick(item.eventWithPerson) }
-                        )
-                    }
+
+                    item { Spacer(Modifier.height(80.dp)) }
                 }
-
-                item { Spacer(Modifier.height(80.dp)) }
             }
         }
-    }
+    )
 }
 
 private data class PersonWithCountdown(

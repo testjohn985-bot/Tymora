@@ -545,7 +545,7 @@ fun SettingsScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Tymora v2.2.0 · 100% Offline & Private",
+                    text = "Tymora v2.3.0 · 100% Offline & Private",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

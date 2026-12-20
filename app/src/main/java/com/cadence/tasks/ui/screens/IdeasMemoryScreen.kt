@@ -21,13 +21,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Bookmarks
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
@@ -52,15 +52,15 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,7 +68,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.cadence.tasks.data.local.AttachmentStageResult
 import com.cadence.tasks.data.local.IdeaAttachmentEntity
@@ -76,9 +75,13 @@ import com.cadence.tasks.data.local.IdeaAttachmentHelper
 import com.cadence.tasks.data.local.IdeaMemoryEntity
 import com.cadence.tasks.data.model.AttachmentType
 import com.cadence.tasks.data.model.IdeaCategory
+import com.cadence.tasks.ui.components.CompactQuickInputField
 import com.cadence.tasks.ui.components.ConfirmRemoveAttachmentDialog
+import com.cadence.tasks.ui.components.DirectionAwareCollapsibleLayout
+import com.cadence.tasks.ui.components.ExpandableCompactSearchBar
 import com.cadence.tasks.ui.components.IdeaCardAttachmentsPreview
 import com.cadence.tasks.ui.components.UnifiedAttachmentPreviewDialog
+import com.cadence.tasks.ui.components.rememberDirectionAwareCollapsibleController
 import com.cadence.tasks.ui.viewmodel.IdeasFilterState
 import java.time.Instant
 import java.time.LocalDate
@@ -114,10 +117,19 @@ fun IdeasMemoryScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var quickCaptureText by remember { mutableStateOf("") }
+    var isSearchExpanded by remember { mutableStateOf(filterState.searchQuery.isNotBlank()) }
+    val collapseController = rememberDirectionAwareCollapsibleController()
+    val listState = rememberLazyListState()
     var deleteCandidate by remember { mutableStateOf<IdeaMemoryEntity?>(null) }
     var removeAttachmentCandidate by remember { mutableStateOf<IdeaAttachmentEntity?>(null) }
     var previewingSet by remember { mutableStateOf<Pair<List<IdeaAttachmentEntity>, Int>?>(null) }
     var replaceTarget by remember { mutableStateOf<IdeaAttachmentEntity?>(null) }
+
+    LaunchedEffect(filterState.searchQuery) {
+        if (filterState.searchQuery.isNotBlank() && !isSearchExpanded) {
+            isSearchExpanded = true
+        }
+    }
 
     val replacePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -189,241 +201,271 @@ fun IdeasMemoryScreen(
         filterState.tag != null ||
         filterState.pinnedOnly
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Ideas & Memory",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Personal knowledge space · No alarms or reminders",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            FilledTonalButton(
-                onClick = onAddIdeaClick,
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("New Entry")
-            }
+    fun submitQuickCapture() {
+        val trimmed = quickCaptureText.trim()
+        if (trimmed.isNotBlank()) {
+            val lines = trimmed.lines()
+            val first = lines.firstOrNull().orEmpty().take(90)
+            val rest = lines.drop(1).joinToString("\n").trim()
+            onQuickSaveIdea(first, rest)
+            quickCaptureText = ""
         }
+    }
 
-        // Fast Capture Bar
-        OutlinedTextField(
-            value = quickCaptureText,
-            onValueChange = { quickCaptureText = it },
-            placeholder = { Text("Jot down an idea, thought, or info to remember...") },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Rounded.Lightbulb,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.tertiary
-                )
-            },
-            trailingIcon = {
-                if (quickCaptureText.isNotBlank()) {
-                    IconButton(
-                        onClick = {
-                            val lines = quickCaptureText.trim().lines()
-                            val first = lines.firstOrNull().orEmpty().take(90)
-                            val rest = lines.drop(1).joinToString("\n").trim()
-                            onQuickSaveIdea(first, rest)
-                            quickCaptureText = ""
+    DirectionAwareCollapsibleLayout(
+        controller = collapseController,
+        listState = listState,
+        modifier = Modifier.fillMaxSize(),
+        header = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Header with compact Search icon button + New Entry button
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Ideas & Memory",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Personal knowledge space · No alarms or reminders",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = {
+                                if (isSearchExpanded) {
+                                    onSearchChange("")
+                                    isSearchExpanded = false
+                                } else {
+                                    collapseController.expand()
+                                    isSearchExpanded = true
+                                }
+                            },
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = if (isSearchExpanded) "Hide search" else "Search ideas",
+                                tint = if (isSearchExpanded || filterState.searchQuery.isNotBlank()) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
                         }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Send,
-                            contentDescription = "Save to Ideas & Memory",
-                            tint = MaterialTheme.colorScheme.primary
+                        Spacer(Modifier.width(4.dp))
+                        FilledTonalButton(
+                            onClick = onAddIdeaClick,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("New Entry")
+                        }
+                    }
+                }
+
+                // Compact Quick Add Input Box (above Search)
+                CompactQuickInputField(
+                    value = quickCaptureText,
+                    onValueChange = { quickCaptureText = it },
+                    placeholder = "Jot down an idea or note to remember...",
+                    leadingIcon = Icons.Rounded.Lightbulb,
+                    leadingIconTint = MaterialTheme.colorScheme.tertiary,
+                    singleLine = false,
+                    maxLines = 2,
+                    onSubmit = ::submitQuickCapture,
+                    trailingIcon = if (quickCaptureText.isNotBlank()) {
+                        {
+                            IconButton(
+                                onClick = ::submitQuickCapture,
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Send,
+                                    contentDescription = "Save to Ideas & Memory",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    } else null,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                // Expandable compact search bar (revealed by tapping Search icon)
+                ExpandableCompactSearchBar(
+                    visible = isSearchExpanded,
+                    query = filterState.searchQuery,
+                    onQueryChange = onSearchChange,
+                    placeholder = "Search ideas, folders, or tags...",
+                    onClose = { isSearchExpanded = false },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp)
+                )
+
+                // Filter chips (Pinned + Entry Types)
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            selected = filterState.pinnedOnly,
+                            onClick = onTogglePinnedOnly,
+                            label = { Text("Pinned") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.PushPin, contentDescription = null, modifier = Modifier.size(14.dp))
+                            }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = filterState.entryType == null,
+                            onClick = { onEntryTypeChange(null) },
+                            label = { Text("All (${allIdeas.size})") }
+                        )
+                    }
+                    items(IdeaCategory.entries) { cat ->
+                        FilterChip(
+                            selected = filterState.entryType == cat,
+                            onClick = {
+                                onEntryTypeChange(if (filterState.entryType == cat) null else cat)
+                            },
+                            label = { Text(cat.label) }
                         )
                     }
                 }
-            },
-            maxLines = 3,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        )
 
-        Spacer(Modifier.height(8.dp))
-
-        // Search field
-        OutlinedTextField(
-            value = filterState.searchQuery,
-            onValueChange = onSearchChange,
-            placeholder = { Text("Search ideas, folders, or tags...") },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-            trailingIcon = {
-                if (filterState.searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchChange("") }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Clear search")
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        )
-
-        // Filter chips (Pinned + Entry Types)
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            item {
-                FilterChip(
-                    selected = filterState.pinnedOnly,
-                    onClick = onTogglePinnedOnly,
-                    label = { Text("Pinned") },
-                    leadingIcon = {
-                        Icon(Icons.Rounded.PushPin, contentDescription = null, modifier = Modifier.size(14.dp))
-                    }
-                )
-            }
-            item {
-                FilterChip(
-                    selected = filterState.entryType == null,
-                    onClick = { onEntryTypeChange(null) },
-                    label = { Text("All (${allIdeas.size})") }
-                )
-            }
-            items(IdeaCategory.entries) { cat ->
-                FilterChip(
-                    selected = filterState.entryType == cat,
-                    onClick = {
-                        onEntryTypeChange(if (filterState.entryType == cat) null else cat)
-                    },
-                    label = { Text(cat.label) }
-                )
-            }
-        }
-
-        // Folder & tag filter strip when available
-        if (availableFolders.size > 1 || availableTags.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(availableFolders) { folder ->
-                    FilterChip(
-                        selected = filterState.folderName?.equals(folder, ignoreCase = true) == true,
-                        onClick = {
-                            onFolderChange(if (filterState.folderName?.equals(folder, ignoreCase = true) == true) null else folder)
-                        },
-                        label = { Text(folder) },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(14.dp))
+                // Folder & tag filter strip when available
+                if (availableFolders.size > 1 || availableTags.isNotEmpty()) {
+                    LazyRow(
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(availableFolders) { folder ->
+                            FilterChip(
+                                selected = filterState.folderName?.equals(folder, ignoreCase = true) == true,
+                                onClick = {
+                                    onFolderChange(if (filterState.folderName?.equals(folder, ignoreCase = true) == true) null else folder)
+                                },
+                                label = { Text(folder) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(14.dp))
+                                }
+                            )
                         }
-                    )
-                }
-                items(availableTags) { tag ->
-                    FilterChip(
-                        selected = filterState.tag?.equals(tag, ignoreCase = true) == true,
-                        onClick = {
-                            onTagChange(if (filterState.tag?.equals(tag, ignoreCase = true) == true) null else tag)
-                        },
-                        label = { Text("#$tag") }
-                    )
-                }
-            }
-        }
-
-        if (ideas.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoStories,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                        modifier = Modifier.size(56.dp)
-                    )
-                    Text(
-                        text = if (hasActiveFilter) "No matching entries" else "Your Ideas & Memory notebook is empty",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = if (hasActiveFilter) {
-                            "Try clearing filters or searching with different keywords."
-                        } else {
-                            "Capture ideas, facts to remember, plans that aren't tasks yet, and random thoughts—stored offline with zero alerts."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (hasActiveFilter) {
-                        TextButton(onClick = onClearFilters) {
-                            Text("Clear all filters")
-                        }
-                    } else {
-                        Button(onClick = onAddIdeaClick, shape = RoundedCornerShape(12.dp)) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Write First Idea")
+                        items(availableTags) { tag ->
+                            FilterChip(
+                                selected = filterState.tag?.equals(tag, ignoreCase = true) == true,
+                                onClick = {
+                                    onTagChange(if (filterState.tag?.equals(tag, ignoreCase = true) == true) null else tag)
+                                },
+                                label = { Text("#$tag") }
+                            )
                         }
                     }
                 }
             }
-        } else {
+        },
+        content = {
             LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 92.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(ideas, key = { it.id }) { idea ->
-                    val entryAttachments = attachmentsByIdeaId[idea.id].orEmpty()
-                    IdeaMemoryCard(
-                        idea = idea,
-                        attachments = entryAttachments,
-                        onClick = { onIdeaClick(idea) },
-                        onTogglePin = { onTogglePin(idea) },
-                        onOpenAttachment = { att ->
-                            val idx = entryAttachments.indexOfFirst { it.id == att.id }.coerceAtLeast(0)
-                            previewingSet = entryAttachments to idx
-                        },
-                        onShareAttachment = { att ->
-                            val res = IdeaAttachmentHelper.shareAttachment(context, att)
-                            if (!res.success && !res.message.isNullOrBlank()) {
-                                onAttachmentStatus(res.message)
+                if (ideas.isEmpty()) {
+                    item(key = "ideas_empty_state") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoStories,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                                    modifier = Modifier.size(56.dp)
+                                )
+                                Text(
+                                    text = if (hasActiveFilter) "No matching entries" else "Your Ideas & Memory notebook is empty",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = if (hasActiveFilter) {
+                                        "Try clearing filters or searching with different keywords."
+                                    } else {
+                                        "Capture ideas, facts to remember, plans that aren't tasks yet, and random thoughts—stored offline with zero alerts."
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (hasActiveFilter) {
+                                    TextButton(onClick = onClearFilters) {
+                                        Text("Clear all filters")
+                                    }
+                                } else {
+                                    Button(onClick = onAddIdeaClick, shape = RoundedCornerShape(12.dp)) {
+                                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Write First Idea")
+                                    }
+                                }
                             }
-                        },
-                        onReplaceAttachment = if (onReplaceAttachment != null) ::launchReplace else null,
-                        onScanTextAttachment = if (onScanAttachmentOcr != null) ::launchOcr else null,
-                        onRequestRemoveAttachment = { att ->
-                            removeAttachmentCandidate = att
-                        },
-                        onCopyToSaveAnything = { onCopyToSaveAnything(idea) },
-                        onMoveToSaveAnything = { onMoveToSaveAnything(idea) },
-                        onCreateTaskFromIdea = { onCreateTaskFromIdea(idea) },
-                        onDelete = { deleteCandidate = idea }
-                    )
+                        }
+                    }
+                } else {
+                    items(ideas, key = { it.id }) { idea ->
+                        val entryAttachments = attachmentsByIdeaId[idea.id].orEmpty()
+                        IdeaMemoryCard(
+                            idea = idea,
+                            attachments = entryAttachments,
+                            onClick = { onIdeaClick(idea) },
+                            onTogglePin = { onTogglePin(idea) },
+                            onOpenAttachment = { att ->
+                                val idx = entryAttachments.indexOfFirst { it.id == att.id }.coerceAtLeast(0)
+                                previewingSet = entryAttachments to idx
+                            },
+                            onShareAttachment = { att ->
+                                val res = IdeaAttachmentHelper.shareAttachment(context, att)
+                                if (!res.success && !res.message.isNullOrBlank()) {
+                                    onAttachmentStatus(res.message)
+                                }
+                            },
+                            onReplaceAttachment = if (onReplaceAttachment != null) ::launchReplace else null,
+                            onScanTextAttachment = if (onScanAttachmentOcr != null) ::launchOcr else null,
+                            onRequestRemoveAttachment = { att ->
+                                removeAttachmentCandidate = att
+                            },
+                            onCopyToSaveAnything = { onCopyToSaveAnything(idea) },
+                            onMoveToSaveAnything = { onMoveToSaveAnything(idea) },
+                            onCreateTaskFromIdea = { onCreateTaskFromIdea(idea) },
+                            onDelete = { deleteCandidate = idea }
+                        )
+                    }
                 }
             }
         }
-    }
+    )
 
     deleteCandidate?.let { target ->
         val attachCount = attachmentsByIdeaId[target.id]?.size ?: 0

@@ -766,7 +766,7 @@ private fun CadenceRoot(
                                         onSelect = { rememberSubTabIndex = it },
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                                            .padding(horizontal = 16.dp, vertical = 6.dp)
                                     )
 
                                     when (rememberSubTabIndex) {
@@ -1342,7 +1342,7 @@ private fun RememberSegmentedBar(
                             else androidx.compose.ui.graphics.Color.Transparent
                         )
                         .clickable { onSelect(index) }
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
