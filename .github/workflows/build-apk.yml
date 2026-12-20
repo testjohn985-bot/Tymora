@@ -50,7 +50,7 @@ jobs:
           TYMORA_KEY_PASSWORD: ${{ secrets.TYMORA_KEY_PASSWORD }}
         run: |
           gradle assembleRelease -PversionCode=${{ github.run_number }} --no-daemon --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk Tymora-v2.1.0.apk
+          cp app/build/outputs/apk/release/app-release.apk Tymora-v2.2.0.apk
 
       - name: Clean up Signing Keystore
         if: always()
@@ -60,23 +60,25 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: tymora-android-apk
-          path: Tymora-v2.1.0.apk
+          path: Tymora-v2.2.0.apk
           if-no-files-found: error
 
       - name: Publish Public GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.0
-          name: Tymora v2.1.0
+          tag_name: v2.2.0
+          name: Tymora v2.2.0
           body: |
-            **Tymora v2.1.0 — Remember. Plan. Do.**
+            **Tymora v2.2.0 — Remember. Plan. Do.**
 
             ### What's New
-            - **Ideas & Memory (Personal Knowledge Space)**: Save ideas, personal notes, important information, things to remember, early plans, and random thoughts in folders and tags—100% local, zero forced reminders or tasks.
-            - **Save Anything (Universal "Save for Later" Library)**: Save YouTube links & Shorts, Instagram Reels & posts, websites, images, quotes, and notes inside Tymora or straight from Android's native Share sheet. Includes optional reminders (*Save only*, *Remind later*, or *Custom date & time*) with an **Open Link** notification action.
-            - **Manual Cross-Feature Transfers**: Copy or move entries between Ideas & Memory, Save Anything, and Tasks whenever you choose.
-            - **Smart Import, My Day, Persistent Notifications & Widgets**: Everything from v2.0.0 plus safe Room database upgrade (`v4 → v5`) preserving all existing data.
+            - **4-Tab Navigation & Refined UI**: Clean bottom navigation with **My Day**, **Tasks**, **Remember** (*Ideas*, *Saved*, *People*), and **Calendar**, with **Settings** accessible from the top-right corner of My Day.
+            - **Ideas & Memory Media Attachments**: Attach **Photos**, **Videos**, **Audio** (with in-app playback), and **Documents** exclusively inside Ideas & Memory—with compact preview rows, sibling attachment switching, Replace File, and offline Scan Text (OCR).
+            - **Save Anything Destination Selector**: Share links, text, or images from Android's Share sheet and choose whether to save them to **Saved Items**, **Ideas**, or **Tasks**.
+            - **Expanded Smart Import (Offline OCR)**: Scan via **Camera**, **images**, or **PDFs** completely offline and route extracted items into **Tasks**, **Reminders**, **Events**, **Birthdays**, **Ideas**, or **Saved Items**.
+            - **Complete ZIP Backup & Restore (Schema v6)**: Backs up and restores Room data, `voice_recordings/` `.m4a` files, `idea_attachments/` + thumbnails, `saved_media/` thumbnails, `person_avatars/` images, `sourceSavedItemId` links, and widget preferences—preserving external URIs, legacy JSON compatibility, path-traversal guards, and safe Merge deduplication across all collections.
+            - **Widgets & Stability**: Added **Memory** widget content mode, fixed voice recording `durationMillis` serialization precision, and preserved safe non-destructive Room upgrade (`v5 → v6`).
 
-            Download **Tymora-v2.1.0.apk** below and tap it on your Android phone to update in place (all saved data is preserved).
+            Download **Tymora-v2.2.0.apk** below and tap it on your Android phone to update in place (all saved data is preserved).
           make_latest: true
-          files: Tymora-v2.1.0.apk
+          files: Tymora-v2.2.0.apk
