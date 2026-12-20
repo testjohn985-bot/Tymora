@@ -3,8 +3,8 @@
 **Tymora** (*"Remember. Plan. Do."*) is a privacy-first, 100% offline personal planner, reminder, occasion tracker, alarm, and knowledge app built in **Kotlin** and **Jetpack Compose (Material 3)**.
 
 > **Release Status:**
-> - **Latest published release:** `v2.1.0` (`Tymora-v2.1.0.apk` on GitHub Releases)
-> - **Prepared in this source tree (not yet published):** `v2.2.0` (`Tymora-v2.2.0.apk`) — updates in place over previous versions while preserving all saved tasks, checklists, people, birthdays, events, voice recordings, ideas, attachments, and saved items (Room `v5 → v6`).
+> - **Current prepared release:** `v2.3.0` (`Tymora-v2.3.0.apk`, ready to build and publish via GitHub Actions)
+> - **Upgrade note:** Updates in place over `v2.1.0` / `v2.2.0` while preserving all saved tasks, checklists, people, birthdays, events, voice recordings, ideas, attachments, and saved items (Room `v5 → v6`).
 
 ---
 
@@ -16,11 +16,12 @@
 
 ---
 
-## Complete Feature Overview (v1.0.0 → v2.2.0)
+## Complete Feature Overview (v1.0.0 → v2.3.0)
 
-### 1. Ideas & Memory — Personal Knowledge Space & Attachments *(v2.1.0, upgraded in v2.2.0)*
+### 1. Ideas & Memory — Personal Knowledge Space & Attachments *(v2.1.0, upgraded in v2.2.0 & v2.3.0)*
 - **Personal Memory Notebook:** Capture **Ideas**, **Personal Notes**, **Important Information**, **Things to Remember**, **Early Plans**, and **Random Thoughts** without automatically creating tasks, reminders, or alarms.
-- **Organise & Search:** Group entries in custom **Folders** and **Tags**, pin important entries, use the Quick Capture bar, and search across titles, notes, folders, and tags.
+- **Compact Capture, Expandable Search & Scroll-Responsive Header *(v2.3.0)*:** Features a compact Quick Add input bar (alongside `+ New Entry`), a compact Search icon button that reveals a space-efficient search field on tap, and a direction-aware scroll-responsive header that hides on upward scroll and immediately reveals on downward swipe.
+- **Organise & Search:** Group entries in custom **Folders** and **Tags**, pin important entries, and search across titles, notes, folders, and tags.
 - **Media & File Attachments *(exclusive to Ideas & Memory)*:**
   - Attach multiple **Photos**, **Videos**, **Audio** files, and **Documents** (`PDF`, `DOC`, `DOCX`, `TXT`, `XLS`, `XLSX`, `PPT`, `PPTX`, and other accessible file types) using Android's native Photo Picker and Storage Access Framework (SAF).
   - Compact attachment rows with thumbnails for photos and videos.
@@ -29,8 +30,9 @@
   - Attachments cannot be created in Tasks, Reminders, Saved Items, Events, or People.
 - **Manual Conversions Only:** Copy or move an entry to **Save Anything**, or convert an idea into a **Task / Reminder** only when you explicitly choose to.
 
-### 2. Save Anything — Universal "Save for Later" Library *(v2.1.0, upgraded in v2.2.0)*
+### 2. Save Anything — Universal "Save for Later" Library *(v2.1.0, upgraded in v2.2.0 & v2.3.0)*
 - **Share Sheet & Manual Input:** Save links from **YouTube** (videos & Shorts), **Instagram** (Reels & posts), websites/articles, images, quotes, and notes directly inside Tymora or via Android's native **Share** menu (`ACTION_SEND` / `ACTION_SEND_MULTIPLE`).
+- **Compact Capture, Expandable Search & Scroll-Responsive Header *(v2.3.0)*:** Uses a compact Quick Add input bar (keeping `+ Save` intact), an expandable Search icon button, and the same direction-aware scroll-responsive header behavior across filters and content.
 - **Destination Selector *(v2.2.0)*:** Choose whether shared content is routed to **Saved Items**, **Ideas**, or **Tasks** directly from the share/save flow.
 - **Smart Local Parsing & Offline Media:** Extracts URLs, fallback titles, shared captions, and content types locally without external logins or cloud uploads, and saves managed thumbnails privately in `filesDir/saved_media/`.
 - **Optional Linked Reminders:** Defaults to **Save only (no reminder)**, or pick **Remind me later** presets / a **Custom date & time** powered by Tymora's reminder engine—notifications include an **Open Link** action and let you edit, cancel, or choose whether to keep/delete linked reminders when deleting a saved item.
@@ -59,7 +61,8 @@
 - **In-App Voice Recorder & Sound Picker:** Record, preview, rename, and manage personal voice recordings (`filesDir/voice_recordings/`, stored with millisecond precision `durationMillis`), or pick any audio/MP3 file or system alarm tone.
 - **Flexible Snooze:** Quick 5, 10, 15, or 30-minute snooze options, or any custom duration (1–240 minutes).
 
-### 8. People, Birthdays & Important Events
+### 8. People, Birthdays & Important Events *(upgraded in v2.3.0)*
+- **Compact Header & Expandable Search *(v2.3.0)*:** Replaces the full-width search bar with a compact Search icon button and wraps the heading, `Smart Import` / Add controls, sub-tabs, and event-type chips in a direction-aware scroll-responsive header.
 - **People & Birthdays:** Save profiles with optional avatars (`filesDir/person_avatars/`), relationships, gift ideas, notes, leap-day & unknown-year birthdays, live turning-age badges, and countdown cards.
 - **Events & Occasions:** Track anniversaries, meetings, family occasions, milestones, and custom events with yearly/custom recurrence and advance reminders (`1 day`, `2 days`, `1 week`, or custom days before).
 
@@ -67,8 +70,8 @@
 - **Small, Medium & Large Widgets:** Pin Tymora widgets to your Android home screen and configure each widget independently via the built-in customizer.
 - **Per-Widget Options:** Choose **Content Filter** (*All*, *Tasks*, *Reminders*, *Birthdays & Events*, and **Memory**), **Time Scope** (*Today* vs. *Upcoming*), **Theme** (*Dark*, *Light*, *Transparent*), and **Layout** (*Compact* or *Detailed*), with Quick Add and tap-to-open shortcuts.
 
-### 10. Calendar, Progress & Complete ZIP Backup / Restore *(upgraded in v2.2.0)*
-- **Calendar Views:** Month, Week, and Day views uniting tasks, reminders, birthdays, and events.
+### 10. Calendar, Progress & Complete ZIP Backup / Restore *(upgraded in v2.2.0 & v2.3.0)*
+- **Compact Calendar & Default Day View *(v2.3.0)*:** Opens on **Day** view by default while preserving your selected date and smooth switching to **Week** and **Month** views. Tighter Month and Week grids leave more room for tasks, reminders, and events, with direction-aware scroll-responsive headers across all three modes.
 - **Progress Analytics:** Daily completion bar, streak counter, 7-day activity chart, category breakdown, and completion history.
 - **Offline Room Database & ZIP Backup (Schema v6):**
   - Stored 100% locally in Room SQLite (`CadenceDatabase` v6) with safe migrations (`v1 → v6`) and DataStore Preferences.
@@ -83,7 +86,7 @@
 
 ## Installing or Updating Tymora
 
-1. Open the **Releases** section of this repository to download the latest published APK (currently **`Tymora-v2.1.0.apk`** until **`v2.2.0`** is built and published via GitHub Actions).
+1. Open the **Releases** section of this repository to download the latest APK (**`Tymora-v2.3.0.apk`** once built and published via GitHub Actions).
 2. Transfer the APK to your Android phone and tap it to **Install** or **Update**.
 3. Updating in place preserves all your existing offline tasks, people, events, ideas, attachments, saved items, settings, and voice recordings.
 
@@ -91,7 +94,7 @@
 
 ## Building with GitHub Actions
 
-This repository includes `.github/workflows/build-apk.yml`, which builds the signed release APK (`Tymora-v2.2.0.apk`) on push to `main`/`master` or manual `workflow_dispatch` using `gradle/actions/setup-gradle@v4` (Gradle `8.10.2`), JDK `17`, and repository signing secrets (`TYMORA_KEYSTORE_BASE64`, `TYMORA_KEYSTORE_PASSWORD`, `TYMORA_KEY_ALIAS`, `TYMORA_KEY_PASSWORD`).
+This repository includes `.github/workflows/build-apk.yml`, which builds the signed release APK (`Tymora-v2.3.0.apk`) on push to `main`/`master` or manual `workflow_dispatch` using `gradle/actions/setup-gradle@v4` (Gradle `8.10.2`), JDK `17`, and repository signing secrets (`TYMORA_KEYSTORE_BASE64`, `TYMORA_KEYSTORE_PASSWORD`, `TYMORA_KEY_ALIAS`, `TYMORA_KEY_PASSWORD`).
 
 ---
 
