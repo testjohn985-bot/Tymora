@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tymora — Offline Tasks, Ideas &amp; Memory, Save Anything &amp; Reminders</title>
-  <meta name="description" content="Tymora v2.3.0 is an offline-first Android companion with scroll-responsive headers, a compact Day-default Calendar, Ideas &amp; Memory attachments, Save Anything, Smart Import Camera/Image/PDF OCR, My Day Dashboard, persistent notifications, voice alarms, birthdays, events, customisable widgets and full ZIP backup/restore.">
+  <meta name="description" content="Tymora is an offline-first Android companion featuring automatic Completed Items Cleanup, 8 customizable Light &amp; Dark colour themes, Quick Add Custom Time selection, scroll-responsive headers, a compact Day-default Calendar, Ideas &amp; Memory attachments, Save Anything, Smart Import OCR, persistent notifications, voice alarms, birthdays, events, customisable widgets and full ZIP backup/restore.">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#08051d">
   <link rel="canonical" href="https://testjohn985-bot.github.io/Tymora/">
@@ -33,9 +33,17 @@
     .split{display:grid;grid-template-columns:1fr 1fr;gap:35px;align-items:center}.split h2{font-size:2.4rem;line-height:1.12;letter-spacing:-1px}.bullets{padding:0;list-style:none}.bullets li{margin:12px 0;color:var(--muted)}.bullets li:before{content:"✓";color:var(--cyan);font-weight:900;margin-right:10px}
     .callout{border:1px solid #9564ff66;border-radius:24px;padding:36px;background:radial-gradient(circle at 100% 0%,#765be344,transparent 45%),#12102d;text-align:center}.callout h2{font-size:2.2rem;margin:0 0 10px}.callout p{color:var(--muted);max-width:700px;margin:0 auto 23px}
     .privacy{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}.privacy div{padding:17px;border:1px solid var(--line);border-radius:14px;background:#ffffff08;text-align:center}.privacy strong{display:block;font-size:1.05rem}.privacy span{color:var(--muted);font-size:.85rem}
+    .gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+    .shot-card{padding:18px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#171338,#0e0b25);display:flex;flex-direction:column;gap:12px}
+    .shot-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.shot-head h3{margin:0;font-size:1.05rem}.shot-tag{font-size:.72rem;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--cyan);background:#83dfff18;border:1px solid #83dfff33;padding:3px 9px;border-radius:999px}
+    .shot-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .shot-slot{border:1px dashed rgba(210,195,255,.28);border-radius:12px;padding:18px 12px;text-align:center;background:#ffffff05;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:110px}
+    .shot-slot strong{font-size:.78rem;color:#e8e1ff;letter-spacing:.4px;text-transform:uppercase}.shot-slot code{font-size:.7rem;color:var(--muted);word-break:break-all;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+    .shot-pair img{width:100%;height:auto;border-radius:12px;border:1px solid var(--line);display:block}
+    .shot-cap{margin:0;color:var(--muted);font-size:.88rem}
     footer{padding:28px 0;color:#938bb8;font-size:.85rem}.foot{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:22px}
-    @media(max-width:800px){.hero,.split{grid-template-columns:1fr}.hero{padding:55px 0 45px;gap:15px}.hero-art{min-height:340px}.brand-art{width:min(78%,360px)}.grid{grid-template-columns:1fr 1fr}.navlinks{display:none}h1{letter-spacing:-2px}}
-    @media(max-width:520px){.grid,.privacy{grid-template-columns:1fr}.wrap{width:min(100% - 30px,1140px)}.nav{height:66px}.hero{padding-top:42px}.section-head{text-align:left}.callout{padding:27px 20px}}
+    @media(max-width:800px){.hero,.split,.gallery{grid-template-columns:1fr}.hero{padding:55px 0 45px;gap:15px}.hero-art{min-height:340px}.brand-art{width:min(78%,360px)}.grid{grid-template-columns:1fr 1fr}.navlinks{display:none}h1{letter-spacing:-2px}}
+    @media(max-width:520px){.grid,.privacy,.shot-pair{grid-template-columns:1fr}.wrap{width:min(100% - 30px,1140px)}.nav{height:66px}.hero{padding-top:42px}.section-head{text-align:left}.callout{padding:27px 20px}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
   </style>
   <script type="application/ld+json">
@@ -43,10 +51,10 @@
     "@context":"https://schema.org",
     "@type":"SoftwareApplication",
     "name":"Tymora",
-    "softwareVersion":"2.3.0",
+    "softwareVersion":"2.4.0",
     "applicationCategory":"ProductivityApplication",
     "operatingSystem":"Android 8.0 and later",
-    "description":"An offline-first Android companion with scroll-responsive headers, compact Day-default Calendar, Ideas & Memory attachments, Save Anything library, Smart Import Camera/Image/PDF OCR, My Day Dashboard, persistent notifications, voice alarms, birthdays, events, customisable home-screen widgets and local ZIP/JSON backups.",
+    "description":"An offline-first Android companion with automatic Completed Items Cleanup, 8 customizable Light and Dark colour themes, Quick Add Custom Time selection, scroll-responsive headers, compact Day-default Calendar, Ideas & Memory attachments, Save Anything library, Smart Import Camera/Image/PDF OCR, My Day Dashboard, persistent notifications, voice alarms, birthdays, events, customisable home-screen widgets and local ZIP/JSON backups.",
     "offers":{"@type":"Offer","price":"0","priceCurrency":"INR"},
     "url":"https://testjohn985-bot.github.io/Tymora/"
   }
@@ -55,16 +63,16 @@
 <body>
 <header class="wrap nav">
   <a class="brand" href="#" aria-label="Tymora home"><img src="assets/tymora-icon.webp" alt="Tymora app icon"><span>Tymora</span></a>
-  <nav class="navlinks" aria-label="Main navigation"><a href="#features">Features</a><a href="#library">Ideas &amp; Save Anything</a><a href="#smart-import">Smart Import</a><a href="#widgets">Widgets</a><a href="#privacy">Privacy</a></nav>
+  <nav class="navlinks" aria-label="Main navigation"><a href="#features">Features</a><a href="#screenshots">Screenshots</a><a href="#library">Ideas &amp; Save Anything</a><a href="#smart-import">Smart Import</a><a href="#widgets">Widgets</a><a href="#privacy">Privacy</a></nav>
   <a class="btn" href="https://github.com/testjohn985-bot/Tymora/releases/latest" target="_blank" rel="noopener">Get v2.3.0 ↗</a>
 </header>
 <main>
   <div class="wrap hero">
     <div>
-      <div class="eyebrow">Release v2.3.0 · Compact Calendar &amp; Scroll-Responsive UI</div>
+      <div class="eyebrow">Latest released: v2.3.0 · v2.4.0 preparing for release</div>
       <h1>Remember.<br><span class="gradient">Plan. Do.</span></h1>
-      <p class="lead">Meet Tymora — an offline-first Android app combining My Day, Tasks, a compact Day-default Calendar and a Remember hub (Ideas &amp; Memory with media attachments, Save Anything and People), with scroll-responsive headers, expandable search, Smart Import OCR, persistent reminders, voice alarms and customisable widgets.</p>
-      <div class="actions"><a class="btn" href="https://github.com/testjohn985-bot/Tymora/releases/latest" target="_blank" rel="noopener">Download v2.3.0 ↗</a><a class="btn secondary" href="https://github.com/testjohn985-bot/Tymora" target="_blank" rel="noopener">Explore on GitHub</a></div>
+      <p class="lead">Meet Tymora — an offline-first Android app combining My Day, Tasks, a compact Day-default Calendar and a Remember hub (Ideas &amp; Memory with media attachments, Save Anything and People), with 8 customizable Light &amp; Dark colour themes, automatic completed-items cleanup, Quick Add custom time selection, Smart Import OCR, persistent reminders, voice alarms and customisable widgets.</p>
+      <div class="actions"><a class="btn" href="https://github.com/testjohn985-bot/Tymora/releases/latest" target="_blank" rel="noopener">Download Latest Release (v2.3.0) ↗</a><a class="btn secondary" href="https://github.com/testjohn985-bot/Tymora" target="_blank" rel="noopener">Explore on GitHub</a></div>
       <div class="tiny">Free · No account required · No ads · 100% offline data &amp; Share sheet support</div>
     </div>
     <div class="hero-art"><img class="brand-art" src="assets/tymora-brand.webp" alt="Tymora logo and Remember. Plan. Do. tagline"></div>
@@ -78,7 +86,95 @@
       <article class="card"><div class="ico">☀</div><h3>My Day Dashboard</h3><p>Start every day with overdue rescheduling, today's reminders &amp; tasks, upcoming birthdays and events, tomorrow's preview and progress tracking.</p></article>
       <article class="card"><div class="ico">🔔</div><h3>Intelligent &amp; Persistent Alerts</h3><p>Context-aware notifications for tasks, reminders, birthdays, events and saved links with Complete, Snooze and Open Link actions.</p></article>
       <article class="card"><div class="ico">🎙</div><h3>Your voice, your alarm</h3><p>Record personal voice alerts, pick MP3s or system tones, and assign them to continuous alarms or reminder notifications.</p></article>
-      <article class="card"><div class="ico">☑</div><h3>Tasks, Checklists &amp; Repeats</h3><p>Organise tasks with subtasks, tags, categories, priority levels and daily, weekly, monthly or custom recurring schedules.</p></article>
+      <article class="card"><div class="ico">☑</div><h3>Tasks, Cleanup &amp; Custom Time</h3><p>Organise tasks with subtasks, tags, categories, priority levels, recurring schedules, Quick Add custom time selection (12h/24h) and optional automatic cleanup of completed items.</p></article>
+      <article class="card"><div class="ico">🎨</div><h3>8 Customizable Colour Themes</h3><p>Personalise Tymora with Default, Blue, Green, Purple, Pink, Orange, Teal or Red—every palette supports both Light Mode and Dark Mode across the entire app.</p></article>
+      <article class="card"><div class="ico">🧹</div><h3>Automatic Items Cleanup</h3><p>Keep your lists tidy with offline WorkManager cleanup—delete completed tasks, reminders and history immediately or after 1 to 90 days while never touching active items.</p></article>
+    </div>
+  </div></section>
+
+  <section id="screenshots"><div class="wrap">
+    <div class="section-head"><div class="eyebrow">App Screenshots · Light &amp; Dark Mode</div><h2>See Tymora in action.</h2><p>Responsive gallery ready for real Android captures under <code>assets/screenshots/</code>. No fabricated images are shown—upload the captured PNGs using the filenames below and uncomment each card's <code>&lt;img&gt;</code> tag to publish the gallery.</p></div>
+    <div class="gallery">
+      <article class="card shot-card">
+        <div class="shot-head"><h3>My Day / Dashboard</h3><span class="shot-tag">Light &amp; Dark</span></div>
+        <div class="shot-pair">
+          <div class="shot-slot"><strong>Light Mode</strong><code>assets/screenshots/my-day-light.png</code><!-- <img src="assets/screenshots/my-day-light.png" alt="Tymora My Day Dashboard in Light Mode" loading="lazy"> --></div>
+          <div class="shot-slot"><strong>Dark Mode</strong><code>assets/screenshots/my-day-dark.png</code><!-- <img src="assets/screenshots/my-day-dark.png" alt="Tymora My Day Dashboard in Dark Mode" loading="lazy"> --></div>
+        </div>
+        <p class="shot-cap">Overdue rescheduling, today's tasks &amp; reminders, upcoming birthdays and events, tomorrow's preview, and daily progress.</p>
+      </article>
+      <article class="card shot-card">
+        <div class="shot-head"><h3>Tasks &amp; Checklists</h3><span class="shot-tag">Light &amp; Dark</span></div>
+        <div class="shot-pair">
+          <div class="shot-slot"><strong>Light Mode</strong><code>assets/screenshots/tasks-light.png</code><!-- <img src="assets/screenshots/tasks-light.png" alt="Tymora Tasks and Checklists in Light Mode" loading="lazy"> --></div>
+          <div class="shot-slot"><strong>Dark Mode</strong><code>assets/screenshots/tasks-dark.png</code><!-- <img src="assets/screenshots/tasks-dark.png" alt="Tymora Tasks and Checklists in Dark Mode" loading="lazy"> --></div>
+        </div>
+        <p class="shot-cap">Subtasks, priorities, custom categories, recurring schedules, and Quick Add with custom hour/minute time selection.</p>
+      </article>
+      <article class="card shot-card">
+        <div class="shot-head"><h3>Reminders</h3><span class="shot-tag">Light &amp; Dark</span></div>
+        <div class="shot-pair">
+          <div class="shot-slot"><strong>Light Mode</strong><code>assets/screenshots/reminders-light.png</code><!-- <img src="assets/screenshots/reminders-light.png" alt="Tymora Reminders in Light Mode" loading="lazy"> --></div>
+          <div class="shot-slot"><strong>Dark Mode</strong><code>assets/screenshots/reminders-dark.png</code><!-- <img src="assets/screenshots/reminders-dark.png" alt="Tymora Reminders in Dark Mode" loading="lazy"> --></div>
+        </div>
+        <p class="shot-cap">Timed alerts, continuous alarms, flexible snooze durations, persistent notifications, and personal voice alerts.</p>
+      </article>
+      <article class="card shot-card">
+        <div class="shot-head"><h3>Ideas &amp; Memory</h3><span class="shot-tag">Light &amp; Dark</span></div>
+        <div class="shot-pair">
+          <div class="shot-slot"><strong>Light Mode</strong><code>assets/screenshots/ideas-memory-light.png</code><!-- <img src="assets/screenshots/ideas-memory-light.png" alt="Tymora Ideas and Memory in Light Mode" loading="lazy"> --></div>
+          <div class="shot-slot"><strong>Dark Mode</strong><code>assets/screenshots/ideas-memory-dark.png</code><!-- <img src="assets/screenshots/ideas-memory-dark.png" alt="Tymora Ideas and Memory in Dark Mode" loading="lazy"> --></div>
+        </div>
+        <p class="shot-cap">Calm knowledge space with folders, tags, compact Quick Add, expandable search, and Photos, Videos, Audio &amp; Document attachments.</p>
+      </article>
+      <article class="card shot-card">
+        <div class="shot-head"><h3>People &amp; Birthdays</h3><span class="shot-tag">Light &amp; Dark</span></div>
+        <div class="shot-pair">
+          <div class="shot-slot"><strong>Light Mode</strong><code>assets/screenshots/people-birthdays-light.png</code><!-- <img src="assets/screenshots/people-birthdays-light.png" alt="Tymora People and Birthdays in Light Mode" loading="lazy"> --></div>
+          <div class="shot-slot"><strong>Dark Mode</strong><code>assets/screenshots/people-birthdays-dark.png</code><!-- <img src="assets/screenshots/people-birthdays-dark.png" alt="Tymora People and Birthdays in Dark Mode" loading="lazy"> --></div>
+        </div>
+        <p class="shot-cap">People profiles with avatars, relationships, gift ideas, turning-age badges, and birthday countdowns.</p>
+      </article>
+      <article class="card shot-card">
+        <div class="shot-head"><h3>Events</h3><span class="shot-tag">Light &amp; Dark</span></div>
+        <div class="shot-pair">
+          <div class="shot-slot"><strong>Light Mode</strong><code>assets/screenshots/events-light.png</code><!-- <img src="assets/screenshots/events-light.png" alt="Tymora Important Events in Light Mode" loading="lazy"> --></div>
+          <div class="shot-slot"><strong>Dark Mode</strong><code>assets/screenshots/events-dark.png</code><!-- <img src="assets/screenshots/events-dark.png" alt="Tymora Important Events in Dark Mode" loading="lazy"> --></div>
+        </div>
+        <p class="shot-cap">Anniversaries, meetings, family occasions, and milestones with advance reminders and recurrence.</p>
+      </article>
+      <article class="card shot-card">
+        <div class="shot-head"><h3>Smart Import</h3><span class="shot-tag">Light &amp; Dark</span></div>
+        <div class="shot-pair">
+          <div class="shot-slot"><strong>Light Mode</strong><code>assets/screenshots/smart-import-light.png</code><!-- <img src="assets/screenshots/smart-import-light.png" alt="Tymora Smart Import OCR in Light Mode" loading="lazy"> --></div>
+          <div class="shot-slot"><strong>Dark Mode</strong><code>assets/screenshots/smart-import-dark.png</code><!-- <img src="assets/screenshots/smart-import-dark.png" alt="Tymora Smart Import OCR in Dark Mode" loading="lazy"> --></div>
+        </div>
+        <p class="shot-cap">100% on-device Camera, Image, and PDF scanning with duplicate detection and routing into 6 destinations.</p>
+      </article>
+      <article class="card shot-card">
+        <div class="shot-head"><h3>Save Anything</h3><span class="shot-tag">Light &amp; Dark</span></div>
+        <div class="shot-pair">
+          <div class="shot-slot"><strong>Light Mode</strong><code>assets/screenshots/save-anything-light.png</code><!-- <img src="assets/screenshots/save-anything-light.png" alt="Tymora Save Anything in Light Mode" loading="lazy"> --></div>
+          <div class="shot-slot"><strong>Dark Mode</strong><code>assets/screenshots/save-anything-dark.png</code><!-- <img src="assets/screenshots/save-anything-dark.png" alt="Tymora Save Anything in Dark Mode" loading="lazy"> --></div>
+        </div>
+        <p class="shot-cap">Share links, Reels, Shorts, quotes, and notes from any app into Saved Items, Ideas, or Tasks.</p>
+      </article>
+      <article class="card shot-card">
+        <div class="shot-head"><h3>Settings</h3><span class="shot-tag">Light &amp; Dark</span></div>
+        <div class="shot-pair">
+          <div class="shot-slot"><strong>Light Mode</strong><code>assets/screenshots/settings-light.png</code><!-- <img src="assets/screenshots/settings-light.png" alt="Tymora Settings in Light Mode" loading="lazy"> --></div>
+          <div class="shot-slot"><strong>Dark Mode</strong><code>assets/screenshots/settings-dark.png</code><!-- <img src="assets/screenshots/settings-dark.png" alt="Tymora Settings in Dark Mode" loading="lazy"> --></div>
+        </div>
+        <p class="shot-cap">Completed Items Cleanup controls, reminder defaults, persistent alerts, voice recordings, and portable ZIP backups.</p>
+      </article>
+      <article class="card shot-card">
+        <div class="shot-head"><h3>Colour Theme Selection</h3><span class="shot-tag">Light &amp; Dark</span></div>
+        <div class="shot-pair">
+          <div class="shot-slot"><strong>Light Mode</strong><code>assets/screenshots/colour-theme-light.png</code><!-- <img src="assets/screenshots/colour-theme-light.png" alt="Tymora Colour Theme Selection in Light Mode" loading="lazy"> --></div>
+          <div class="shot-slot"><strong>Dark Mode</strong><code>assets/screenshots/colour-theme-dark.png</code><!-- <img src="assets/screenshots/colour-theme-dark.png" alt="Tymora Colour Theme Selection in Dark Mode" loading="lazy"> --></div>
+        </div>
+        <p class="shot-cap">Coordinated swatch previews for Default Tymora, Blue, Green, Purple, Pink, Orange, Teal, and Red.</p>
+      </article>
     </div>
   </div></section>
 
@@ -111,7 +207,7 @@
     <div class="privacy"><div><strong>No account</strong><span>Start using the app without signing in.</span></div><div><strong>No cloud AI or ads</strong><span>On-device OCR and a focused planning experience.</span></div><div><strong>Local data &amp; ZIP backups</strong><span>On-device Room database with media backup and safe Merge restore.</span></div></div>
   </div></section>
 
-  <section id="about"><div class="wrap"><div class="callout"><div class="eyebrow">Tymora v2.3.0 · Remember. Plan. Do.</div><h2>Remember. Plan. Do.</h2><p>A native Android app built with Kotlin and Jetpack Compose. v2.3.0 brings direction-aware scroll-responsive headers across Calendar and Remember, a compact Day-default Calendar, compact Quick Add bars and expandable search—while updating cleanly in place and preserving all your tasks, people, events, ideas, attachments, saved items, settings and voice recordings.</p><a class="btn" href="https://github.com/testjohn985-bot/Tymora/releases/latest" target="_blank" rel="noopener">Get v2.3.0 ↗</a></div></div></section>
+  <section id="about"><div class="wrap"><div class="callout"><div class="eyebrow">Latest Released: v2.3.0 · v2.4.0 Preparing for Release</div><h2>Remember. Plan. Do.</h2><p>A native Android app built with Kotlin and Jetpack Compose. Prepared v2.4.0 adds automatic Completed Items Cleanup, 8 customizable Light &amp; Dark colour themes, and Quick Add custom time selection (12h/24h)—updating cleanly in place and preserving all your tasks, people, events, ideas, attachments, saved items, settings and voice recordings. Tymora v2.3.0 remains the latest published release until v2.4.0 is built and published on GitHub.</p><a class="btn" href="https://github.com/testjohn985-bot/Tymora/releases/latest" target="_blank" rel="noopener">Get Latest Release (v2.3.0) ↗</a></div></div></section>
 </main>
 <footer class="wrap"><div class="foot"><span>© <span id="year">2026</span> Tymora. Remember. Plan. Do.</span><span><a href="https://github.com/testjohn985-bot/Tymora">GitHub</a> · <a href="https://github.com/testjohn985-bot/Tymora/issues">Support & feedback</a></span></div></footer>
 <script>document.getElementById("year").textContent = new Date().getFullYear();</script>

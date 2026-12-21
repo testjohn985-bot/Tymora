@@ -3,8 +3,8 @@
 **Tymora** (*"Remember. Plan. Do."*) is a privacy-first, 100% offline personal planner, reminder, occasion tracker, alarm, and knowledge app built in **Kotlin** and **Jetpack Compose (Material 3)**.
 
 > **Release Status:**
-> - **Current prepared release:** `v2.3.0` (`Tymora-v2.3.0.apk`, ready to build and publish via GitHub Actions)
-> - **Upgrade note:** Updates in place over `v2.1.0` / `v2.2.0` while preserving all saved tasks, checklists, people, birthdays, events, voice recordings, ideas, attachments, and saved items (Room `v5 → v6`).
+> - **Latest released version:** `v2.3.0` (`Tymora-v2.3.0.apk` on GitHub Releases)
+> - **Prepared in this source tree (not yet published):** `v2.4.0` (`Tymora-v2.4.0.apk`) — adds automatic completed-items cleanup (WorkManager), 8 customizable Light/Dark colour themes, Quick Add custom time selection, and screenshot gallery preparation. Updates in place over `v2.3.0` and earlier releases while preserving all saved tasks, checklists, people, birthdays, events, voice recordings, ideas, attachments, and saved items (Room `v6`, zero schema migration needed).
 
 ---
 
@@ -16,7 +16,7 @@
 
 ---
 
-## Complete Feature Overview (v1.0.0 → v2.3.0)
+## Complete Feature Overview (v1.0.0 → v2.4.0)
 
 ### 1. Ideas & Memory — Personal Knowledge Space & Attachments *(v2.1.0, upgraded in v2.2.0 & v2.3.0)*
 - **Personal Memory Notebook:** Capture **Ideas**, **Personal Notes**, **Important Information**, **Things to Remember**, **Early Plans**, and **Random Thoughts** without automatically creating tasks, reminders, or alarms.
@@ -47,9 +47,10 @@
 - **Daily Overview:** Organizes **Overdue Tasks** (with one-tap *Move to Today*), **Today's Reminders**, **Today's Tasks**, **Upcoming Birthdays & Events** in chronological order, **Tomorrow's Preview**, and **Completed Today**.
 - **Daily Progress Card:** Animated completion bar with live counts for Remaining, Completed, and Overdue items.
 
-### 5. Tasks, Checklists & Quick Add
-- **Rich Task Management:** Multi-line notes, interactive subtasks/checklists with progress indicators, priorities (`Low`, `Medium`, `High`), custom color categories, search, and tag/mode filters.
-- **Quick Add Sheet:** Fast modal sheet to create a **Task**, **Reminder**, **Event**, or **Idea**, or jump straight to **Save Link / Media** and **Smart Import**.
+### 5. Tasks, Checklists, Quick Add Custom Time & Cleanup *(upgraded in v2.4.0)*
+- **Rich Task Management:** Multi-line notes, interactive subtasks/checklists with progress indicators, priorities (`Low`, `Medium`, `High`, `Urgent`), custom color categories, search, and tag/mode filters.
+- **Quick Add Sheet with Custom Time *(v2.4.0)*:** Fast modal sheet to create a **Task**, **Reminder**, **Event**, or **Idea**, or jump straight to **Save Link / Media** and **Smart Import**. Tasks (with a due date), Reminders, and Events now support **any exact hour and minute** via a Material 3 **Custom Time** picker that automatically respects your device's **12-hour or 24-hour** format—alongside quick presets—without modifying your selected date.
+- **Completed Items Cleanup *(v2.4.0)*:** Configurable automatic cleanup inside **Settings → Completed Items Cleanup** backed by offline **WorkManager** scheduling. Choose **Never automatically delete**, **Immediately after completion**, or **1, 3, 7, 14, 30, 60, or 90 days**. Only completed tasks/reminders (and their subtasks) plus expired completion history are removed—active, pending, upcoming, incomplete items, future recurring occurrences, ideas, saved items, people, and events are never deleted.
 - **Recurring Schedules:** Daily, Weekly, Monthly, and Custom intervals or specific weekdays.
 
 ### 6. Intelligent & Persistent Notifications *(v1.1.0+)*
@@ -80,13 +81,35 @@
   - Preserves external `content://` and `http(s)://` URIs untouched, handles missing files safely, and enforces canonical path-traversal guards during extraction.
   - Maintains backward compatibility with legacy JSON backups (`ignoreUnknownKeys = true` with default values for newer fields).
   - Supports **Replace All** and **safe Merge restore** with exact composite deduplication across all 9 collections (voice recordings, categories, people, events, tasks & subtasks, saved items, ideas & memory, idea attachments, and completion history).
-  - Material 3 Light/Dark/Wallpaper Dynamic themes and automatic `BootReceiver` alarm rescheduling after device restarts.
+  - **Customizable Colour Themes *(v2.4.0)*:** Choose from 8 coordinated Light & Dark palettes inside **Settings → Colour Theme** — **Default Tymora**, **Blue**, **Green**, **Purple**, **Pink**, **Orange**, **Teal**, and **Red** — with colour swatches, full app-wide Material 3 theming, persistence across restarts, and Wallpaper Dynamic Color support on Android 12+.
+  - Automatic `BootReceiver` alarm rescheduling after device restarts.
+
+---
+
+## Screenshots
+
+The responsive screenshot gallery structure is prepared under [`assets/screenshots/`](assets/screenshots/README.md). No fabricated or stock images are included; once you capture actual screenshots from Tymora on Android and place them in `assets/screenshots/` using the filenames below, uncomment the `<img>` tags in this table to display the full Light & Dark Mode gallery.
+
+| Screen | Light Mode | Dark Mode | Caption |
+| :--- | :--- | :--- | :--- |
+| **My Day / Dashboard** | `assets/screenshots/my-day-light.png` <!-- <img src="assets/screenshots/my-day-light.png" width="220" alt="My Day Dashboard (Light Mode)" /> --> | `assets/screenshots/my-day-dark.png` <!-- <img src="assets/screenshots/my-day-dark.png" width="220" alt="My Day Dashboard (Dark Mode)" /> --> | Daily overview with overdue rescheduling, today's schedule, birthdays, events & progress. |
+| **Tasks & Checklists** | `assets/screenshots/tasks-light.png` <!-- <img src="assets/screenshots/tasks-light.png" width="220" alt="Tasks and Checklists (Light Mode)" /> --> | `assets/screenshots/tasks-dark.png` <!-- <img src="assets/screenshots/tasks-dark.png" width="220" alt="Tasks and Checklists (Dark Mode)" /> --> | Task list with subtasks, priorities, categories, tags, and Quick Add custom time. |
+| **Reminders** | `assets/screenshots/reminders-light.png` <!-- <img src="assets/screenshots/reminders-light.png" width="220" alt="Reminders (Light Mode)" /> --> | `assets/screenshots/reminders-dark.png` <!-- <img src="assets/screenshots/reminders-dark.png" width="220" alt="Reminders (Dark Mode)" /> --> | Timed notifications, continuous alarms, snooze controls, and voice alerts. |
+| **Ideas & Memory** | `assets/screenshots/ideas-memory-light.png` <!-- <img src="assets/screenshots/ideas-memory-light.png" width="220" alt="Ideas & Memory (Light Mode)" /> --> | `assets/screenshots/ideas-memory-dark.png` <!-- <img src="assets/screenshots/ideas-memory-dark.png" width="220" alt="Ideas & Memory (Dark Mode)" /> --> | Personal notebook with folders, tags, compact Quick Add, and 4-type media attachments. |
+| **People & Birthdays** | `assets/screenshots/people-birthdays-light.png` <!-- <img src="assets/screenshots/people-birthdays-light.png" width="220" alt="People & Birthdays (Light Mode)" /> --> | `assets/screenshots/people-birthdays-dark.png` <!-- <img src="assets/screenshots/people-birthdays-dark.png" width="220" alt="People & Birthdays (Dark Mode)" /> --> | Profiles, avatars, gift ideas, turning-age badges, and birthday countdowns. |
+| **Events** | `assets/screenshots/events-light.png` <!-- <img src="assets/screenshots/events-light.png" width="220" alt="Events (Light Mode)" /> --> | `assets/screenshots/events-dark.png` <!-- <img src="assets/screenshots/events-dark.png" width="220" alt="Events (Dark Mode)" /> --> | Anniversaries, meetings, milestones, and recurring occasions with advance alerts. |
+| **Smart Import** | `assets/screenshots/smart-import-light.png` <!-- <img src="assets/screenshots/smart-import-light.png" width="220" alt="Smart Import (Light Mode)" /> --> | `assets/screenshots/smart-import-dark.png` <!-- <img src="assets/screenshots/smart-import-dark.png" width="220" alt="Smart Import (Dark Mode)" /> --> | Offline Camera, Image, and PDF OCR routing items to 6 destinations. |
+| **Save Anything** | `assets/screenshots/save-anything-light.png` <!-- <img src="assets/screenshots/save-anything-light.png" width="220" alt="Save Anything (Light Mode)" /> --> | `assets/screenshots/save-anything-dark.png` <!-- <img src="assets/screenshots/save-anything-dark.png" width="220" alt="Save Anything (Dark Mode)" /> --> | Save links, quotes, media, and notes via Share Sheet with optional reminders. |
+| **Settings** | `assets/screenshots/settings-light.png` <!-- <img src="assets/screenshots/settings-light.png" width="220" alt="Settings (Light Mode)" /> --> | `assets/screenshots/settings-dark.png` <!-- <img src="assets/screenshots/settings-dark.png" width="220" alt="Settings (Dark Mode)" /> --> | Appearance, Completed Items Cleanup, defaults, persistent alerts, and ZIP backups. |
+| **Colour Theme Selection** | `assets/screenshots/colour-theme-light.png` <!-- <img src="assets/screenshots/colour-theme-light.png" width="220" alt="Colour Theme Selection (Light Mode)" /> --> | `assets/screenshots/colour-theme-dark.png` <!-- <img src="assets/screenshots/colour-theme-dark.png" width="220" alt="Colour Theme Selection (Dark Mode)" /> --> | 8 customizable coordinated palettes with live Light & Dark previews. |
+
+See [`assets/screenshots/README.md`](assets/screenshots/README.md) for capture guidelines and activation steps.
 
 ---
 
 ## Installing or Updating Tymora
 
-1. Open the **Releases** section of this repository to download the latest APK (**`Tymora-v2.3.0.apk`** once built and published via GitHub Actions).
+1. Open the **Releases** section of this repository to download the latest published APK (currently **`Tymora-v2.3.0.apk`** until **`v2.4.0`** is built and published via GitHub Actions).
 2. Transfer the APK to your Android phone and tap it to **Install** or **Update**.
 3. Updating in place preserves all your existing offline tasks, people, events, ideas, attachments, saved items, settings, and voice recordings.
 
@@ -94,7 +117,7 @@
 
 ## Building with GitHub Actions
 
-This repository includes `.github/workflows/build-apk.yml`, which builds the signed release APK (`Tymora-v2.3.0.apk`) on push to `main`/`master` or manual `workflow_dispatch` using `gradle/actions/setup-gradle@v4` (Gradle `8.10.2`), JDK `17`, and repository signing secrets (`TYMORA_KEYSTORE_BASE64`, `TYMORA_KEYSTORE_PASSWORD`, `TYMORA_KEY_ALIAS`, `TYMORA_KEY_PASSWORD`).
+This repository includes `.github/workflows/build-apk.yml`, which builds the signed release APK (`Tymora-v2.4.0.apk`) on push to `main`/`master` or manual `workflow_dispatch` using `gradle/actions/setup-gradle@v4` (Gradle `8.10.2`), JDK `17`, and repository signing secrets (`TYMORA_KEYSTORE_BASE64`, `TYMORA_KEYSTORE_PASSWORD`, `TYMORA_KEY_ALIAS`, `TYMORA_KEY_PASSWORD`).
 
 ---
 
