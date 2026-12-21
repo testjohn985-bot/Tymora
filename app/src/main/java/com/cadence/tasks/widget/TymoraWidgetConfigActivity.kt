@@ -93,6 +93,7 @@ class TymoraWidgetConfigActivity : ComponentActivity() {
             val settings by app.container.preferences.settingsFlow.collectAsState(initial = UserSettings())
             CadenceTheme(
                 themeMode = settings.themeMode,
+                colorTheme = settings.colorTheme,
                 useDynamicColor = settings.useDynamicColor
             ) {
                 WidgetConfigScreen(

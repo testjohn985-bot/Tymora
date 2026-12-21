@@ -1,5 +1,6 @@
 package com.cadence.tasks.ui.components
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +31,9 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -43,7 +46,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,7 +77,10 @@ import com.cadence.tasks.data.repository.VoiceRecordingUsage
 import com.cadence.tasks.ui.theme.TymoraSpacing
 import com.cadence.tasks.ui.theme.TymoraTheme
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 enum class QuickAddMode(val label: String) {
     TASK("Task"),
@@ -113,8 +122,12 @@ fun QuickAddDialog(
     var selectedDateChoice by remember { mutableStateOf<String?>("today") }
     var selectedPriority by remember { mutableStateOf(Priority.MEDIUM) }
     var reminderMode by remember { mutableStateOf(ReminderMode.NOTIFICATION) }
+    val context = LocalContext.current
+    val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
+
     var reminderHour by remember { mutableIntStateOf(10) }
     var reminderMinute by remember { mutableIntStateOf(0) }
+    var showTimePicker by remember { mutableStateOf(false) }
     var selectedCategoryId by remember { mutableStateOf<Long?>(null) }
     var customSoundUri by remember { mutableStateOf<String?>(null) }
     var customSoundTitle by remember { mutableStateOf<String?>(null) }
@@ -505,6 +518,19 @@ fun QuickAddDialog(
                             }
                         }
 
+                        if (selectedDateChoice != "none") {
+                            QuickAddTimeSection(
+                                hour = reminderHour,
+                                minute = reminderMinute,
+                                is24Hour = is24Hour,
+                                onSelectPreset = { h, m ->
+                                    reminderHour = h
+                                    reminderMinute = m
+                                },
+                                onOpenCustomPicker = { showTimePicker = true }
+                            )
+                        }
+
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Priority", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -553,27 +579,16 @@ fun QuickAddDialog(
                             }
                         }
 
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Time", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(
-                                    (9 to 0) to "9:00 AM",
-                                    (14 to 0) to "2:00 PM",
-                                    (18 to 0) to "6:00 PM",
-                                    (20 to 0) to "8:00 PM"
-                                ).forEach { (pair, label) ->
-                                    val (h, m) = pair
-                                    FilterChip(
-                                        selected = reminderHour == h && reminderMinute == m,
-                                        onClick = {
-                                            reminderHour = h
-                                            reminderMinute = m
-                                        },
-                                        label = { Text(label) }
-                                    )
-                                }
-                            }
-                        }
+                        QuickAddTimeSection(
+                            hour = reminderHour,
+                            minute = reminderMinute,
+                            is24Hour = is24Hour,
+                            onSelectPreset = { h, m ->
+                                reminderHour = h
+                                reminderMinute = m
+                            },
+                            onOpenCustomPicker = { showTimePicker = true }
+                        )
 
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
@@ -608,6 +623,17 @@ fun QuickAddDialog(
                                 }
                             }
                         }
+
+                        QuickAddTimeSection(
+                            hour = reminderHour,
+                            minute = reminderMinute,
+                            is24Hour = is24Hour,
+                            onSelectPreset = { h, m ->
+                                reminderHour = h
+                                reminderMinute = m
+                            },
+                            onOpenCustomPicker = { showTimePicker = true }
+                        )
 
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Event type", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -710,6 +736,107 @@ fun QuickAddDialog(
                     }
                 }
             }
+        }
+    }
+
+    if (showTimePicker) {
+        val timeState = rememberTimePickerState(
+            initialHour = reminderHour,
+            initialMinute = reminderMinute,
+            is24Hour = is24Hour
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("Select Custom Time") },
+            text = { TimePicker(state = timeState) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        reminderHour = timeState.hour
+                        reminderMinute = timeState.minute
+                        showTimePicker = false
+                    }
+                ) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}
+
+private val QUICK_ADD_TIME_PRESETS = listOf(
+    9 to 0,
+    14 to 0,
+    18 to 0,
+    20 to 0
+)
+
+private fun formatQuickAddTime(hour: Int, minute: Int, is24Hour: Boolean): String {
+    val pattern = if (is24Hour) "HH:mm" else "h:mm a"
+    return LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
+        .format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuickAddTimeSection(
+    hour: Int,
+    minute: Int,
+    is24Hour: Boolean,
+    onSelectPreset: (Int, Int) -> Unit,
+    onOpenCustomPicker: () -> Unit
+) {
+    val formattedSelected = formatQuickAddTime(hour, minute, is24Hour)
+    val isCustomSelected = QUICK_ADD_TIME_PRESETS.none { (h, m) -> h == hour && m == minute }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Time",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Selected: $formattedSelected",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            QUICK_ADD_TIME_PRESETS.forEach { (h, m) ->
+                FilterChip(
+                    selected = hour == h && minute == m,
+                    onClick = { onSelectPreset(h, m) },
+                    label = { Text(formatQuickAddTime(h, m, is24Hour)) }
+                )
+            }
+            FilterChip(
+                selected = isCustomSelected,
+                onClick = onOpenCustomPicker,
+                label = {
+                    Text(if (isCustomSelected) "Custom: $formattedSelected" else "Custom Time")
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Schedule,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            )
         }
     }
 }

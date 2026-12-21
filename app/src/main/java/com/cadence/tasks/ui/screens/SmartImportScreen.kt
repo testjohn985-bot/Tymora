@@ -1051,9 +1051,11 @@ fun SmartImportScreen(
     timePickerItemId?.let { targetId ->
         val item = candidates.firstOrNull { it.id == targetId }
         val initialTime = item?.time ?: LocalTime.of(9, 0)
+        val is24Hour = android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
         val timeState = rememberTimePickerState(
             initialHour = initialTime.hour,
-            initialMinute = initialTime.minute
+            initialMinute = initialTime.minute,
+            is24Hour = is24Hour
         )
         AlertDialog(
             onDismissRequest = { timePickerItemId = null },

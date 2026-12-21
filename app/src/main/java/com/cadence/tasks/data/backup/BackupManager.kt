@@ -14,7 +14,10 @@ import com.cadence.tasks.data.local.SavedItemEntity
 import com.cadence.tasks.data.local.SubtaskEntity
 import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.local.VoiceRecordingEntity
+import com.cadence.tasks.data.cleanup.CompletedCleanupScheduler
+import com.cadence.tasks.data.model.AppColorTheme
 import com.cadence.tasks.data.model.AttachmentType
+import com.cadence.tasks.data.model.CompletedCleanupDuration
 import com.cadence.tasks.data.model.EventType
 import com.cadence.tasks.data.model.IdeaCategory
 import com.cadence.tasks.data.model.PersistentNotificationBehavior
@@ -156,6 +159,7 @@ data class BackupEvent(
 @Serializable
 data class BackupPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val colorTheme: AppColorTheme = AppColorTheme.DEFAULT,
     val useDynamicColor: Boolean = false,
     val defaultSnoozeMinutes: Int = 10,
     val defaultSoundEnabled: Boolean = true,
@@ -164,7 +168,9 @@ data class BackupPreferences(
     val defaultAlarmSoundTitle: String = "System default alarm",
     val persistentNotificationsEnabled: Boolean = false,
     val persistentNotificationScope: PersistentNotificationScope = PersistentNotificationScope.ALL_TASKS,
-    val persistentNotificationBehavior: PersistentNotificationBehavior = PersistentNotificationBehavior.STICKY_ONGOING
+    val persistentNotificationBehavior: PersistentNotificationBehavior = PersistentNotificationBehavior.STICKY_ONGOING,
+    val autoCleanupEnabled: Boolean = false,
+    val completedCleanupDuration: CompletedCleanupDuration = CompletedCleanupDuration.THIRTY_DAYS
 )
 
 @Serializable
@@ -557,6 +563,7 @@ class BackupManager(
             },
             preferences = BackupPreferences(
                 themeMode = settings.themeMode,
+                colorTheme = settings.colorTheme,
                 useDynamicColor = settings.useDynamicColor,
                 defaultSnoozeMinutes = settings.defaultSnoozeMinutes,
                 defaultSoundEnabled = settings.defaultSoundEnabled,
@@ -565,7 +572,9 @@ class BackupManager(
                 defaultAlarmSoundTitle = settings.defaultAlarmSoundTitle,
                 persistentNotificationsEnabled = settings.persistentNotificationsEnabled,
                 persistentNotificationScope = settings.persistentNotificationScope,
-                persistentNotificationBehavior = settings.persistentNotificationBehavior
+                persistentNotificationBehavior = settings.persistentNotificationBehavior,
+                autoCleanupEnabled = settings.autoCleanupEnabled,
+                completedCleanupDuration = settings.completedCleanupDuration
             )
         )
 
@@ -1217,6 +1226,7 @@ class BackupManager(
         preferences.applyBackupSettings(
             UserSettings(
                 themeMode = backup.preferences.themeMode,
+                colorTheme = backup.preferences.colorTheme,
                 useDynamicColor = backup.preferences.useDynamicColor,
                 defaultSnoozeMinutes = backup.preferences.defaultSnoozeMinutes,
                 defaultSoundEnabled = backup.preferences.defaultSoundEnabled,
@@ -1225,8 +1235,15 @@ class BackupManager(
                 defaultAlarmSoundTitle = backup.preferences.defaultAlarmSoundTitle,
                 persistentNotificationsEnabled = backup.preferences.persistentNotificationsEnabled,
                 persistentNotificationScope = backup.preferences.persistentNotificationScope,
-                persistentNotificationBehavior = backup.preferences.persistentNotificationBehavior
+                persistentNotificationBehavior = backup.preferences.persistentNotificationBehavior,
+                autoCleanupEnabled = backup.preferences.autoCleanupEnabled,
+                completedCleanupDuration = backup.preferences.completedCleanupDuration
             )
+        )
+        CompletedCleanupScheduler.syncSchedule(
+            context = context,
+            enabled = backup.preferences.autoCleanupEnabled,
+            duration = backup.preferences.completedCleanupDuration
         )
 
         // 11. Widget preferences

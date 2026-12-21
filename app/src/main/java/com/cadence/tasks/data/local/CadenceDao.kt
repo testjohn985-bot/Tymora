@@ -39,6 +39,12 @@ interface CadenceDao {
     @Query("DELETE FROM tasks WHERE id = :taskId")
     suspend fun deleteTaskById(taskId: Long)
 
+    @Query("SELECT id FROM tasks WHERE isCompleted = 1 AND completedAtMillis IS NOT NULL AND completedAtMillis <= :cutoffMillis")
+    suspend fun getExpiredCompletedTaskIds(cutoffMillis: Long): List<Long>
+
+    @Query("DELETE FROM tasks WHERE isCompleted = 1 AND completedAtMillis IS NOT NULL AND completedAtMillis <= :cutoffMillis")
+    suspend fun deleteExpiredCompletedTasks(cutoffMillis: Long): Int
+
     @Query("DELETE FROM tasks")
     suspend fun deleteAllTasks()
 
@@ -104,6 +110,9 @@ interface CadenceDao {
 
     @Query("DELETE FROM completion_history WHERE id = :historyId")
     suspend fun deleteCompletionHistoryById(historyId: Long)
+
+    @Query("DELETE FROM completion_history WHERE completedAtMillis <= :cutoffMillis")
+    suspend fun deleteExpiredCompletionHistory(cutoffMillis: Long): Int
 
     @Query("DELETE FROM completion_history")
     suspend fun clearCompletionHistory()

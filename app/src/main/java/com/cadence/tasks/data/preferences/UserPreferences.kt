@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.cadence.tasks.data.model.AppColorTheme
+import com.cadence.tasks.data.model.CompletedCleanupDuration
 import com.cadence.tasks.data.model.PersistentNotificationBehavior
 import com.cadence.tasks.data.model.PersistentNotificationScope
 import com.cadence.tasks.data.model.ThemeMode
@@ -19,6 +21,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 
 data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val colorTheme: AppColorTheme = AppColorTheme.DEFAULT,
     val useDynamicColor: Boolean = false,
     val defaultSnoozeMinutes: Int = 10,
     val defaultSoundEnabled: Boolean = true,
@@ -27,13 +30,16 @@ data class UserSettings(
     val defaultAlarmSoundTitle: String = "System default alarm",
     val persistentNotificationsEnabled: Boolean = false,
     val persistentNotificationScope: PersistentNotificationScope = PersistentNotificationScope.ALL_TASKS,
-    val persistentNotificationBehavior: PersistentNotificationBehavior = PersistentNotificationBehavior.STICKY_ONGOING
+    val persistentNotificationBehavior: PersistentNotificationBehavior = PersistentNotificationBehavior.STICKY_ONGOING,
+    val autoCleanupEnabled: Boolean = false,
+    val completedCleanupDuration: CompletedCleanupDuration = CompletedCleanupDuration.THIRTY_DAYS
 )
 
 class UserPreferencesRepository(private val context: Context) {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val COLOR_THEME = stringPreferencesKey("app_color_theme")
         val DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
         val DEFAULT_SNOOZE = intPreferencesKey("default_snooze_minutes")
         val DEFAULT_SOUND = booleanPreferencesKey("default_sound_enabled")
@@ -43,12 +49,17 @@ class UserPreferencesRepository(private val context: Context) {
         val PERSISTENT_NOTIF_ENABLED = booleanPreferencesKey("persistent_notifications_enabled")
         val PERSISTENT_NOTIF_SCOPE = stringPreferencesKey("persistent_notification_scope")
         val PERSISTENT_NOTIF_BEHAVIOR = stringPreferencesKey("persistent_notification_behavior")
+        val AUTO_CLEANUP_ENABLED = booleanPreferencesKey("auto_cleanup_enabled")
+        val COMPLETED_CLEANUP_DURATION = stringPreferencesKey("completed_cleanup_duration")
     }
 
     val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
         val theme = prefs[Keys.THEME_MODE]?.let {
             runCatching { ThemeMode.valueOf(it) }.getOrDefault(ThemeMode.SYSTEM)
         } ?: ThemeMode.SYSTEM
+        val colorTheme = prefs[Keys.COLOR_THEME]?.let {
+            runCatching { AppColorTheme.valueOf(it) }.getOrDefault(AppColorTheme.DEFAULT)
+        } ?: AppColorTheme.DEFAULT
         val persistentScope = prefs[Keys.PERSISTENT_NOTIF_SCOPE]?.let {
             runCatching { PersistentNotificationScope.valueOf(it) }
                 .getOrDefault(PersistentNotificationScope.ALL_TASKS)
@@ -57,9 +68,14 @@ class UserPreferencesRepository(private val context: Context) {
             runCatching { PersistentNotificationBehavior.valueOf(it) }
                 .getOrDefault(PersistentNotificationBehavior.STICKY_ONGOING)
         } ?: PersistentNotificationBehavior.STICKY_ONGOING
+        val cleanupDuration = prefs[Keys.COMPLETED_CLEANUP_DURATION]?.let {
+            runCatching { CompletedCleanupDuration.valueOf(it) }
+                .getOrDefault(CompletedCleanupDuration.THIRTY_DAYS)
+        } ?: CompletedCleanupDuration.THIRTY_DAYS
 
         UserSettings(
             themeMode = theme,
+            colorTheme = colorTheme,
             useDynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             defaultSnoozeMinutes = (prefs[Keys.DEFAULT_SNOOZE] ?: 10).coerceIn(1, 240),
             defaultSoundEnabled = prefs[Keys.DEFAULT_SOUND] ?: true,
@@ -68,7 +84,9 @@ class UserPreferencesRepository(private val context: Context) {
             defaultAlarmSoundTitle = prefs[Keys.DEFAULT_ALARM_TITLE] ?: "System default alarm",
             persistentNotificationsEnabled = prefs[Keys.PERSISTENT_NOTIF_ENABLED] ?: false,
             persistentNotificationScope = persistentScope,
-            persistentNotificationBehavior = persistentBehavior
+            persistentNotificationBehavior = persistentBehavior,
+            autoCleanupEnabled = prefs[Keys.AUTO_CLEANUP_ENABLED] ?: false,
+            completedCleanupDuration = cleanupDuration
         )
     }
 
@@ -76,6 +94,13 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setColorTheme(theme: AppColorTheme) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.COLOR_THEME] = theme.name
+            prefs[Keys.DYNAMIC_COLOR] = false
+        }
     }
 
     suspend fun setUseDynamicColor(enabled: Boolean) {
@@ -118,9 +143,18 @@ class UserPreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.PERSISTENT_NOTIF_BEHAVIOR] = behavior.name }
     }
 
+    suspend fun setAutoCleanupEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.AUTO_CLEANUP_ENABLED] = enabled }
+    }
+
+    suspend fun setCompletedCleanupDuration(duration: CompletedCleanupDuration) {
+        context.dataStore.edit { it[Keys.COMPLETED_CLEANUP_DURATION] = duration.name }
+    }
+
     suspend fun applyBackupSettings(settings: UserSettings) {
         context.dataStore.edit { prefs ->
             prefs[Keys.THEME_MODE] = settings.themeMode.name
+            prefs[Keys.COLOR_THEME] = settings.colorTheme.name
             prefs[Keys.DYNAMIC_COLOR] = settings.useDynamicColor
             prefs[Keys.DEFAULT_SNOOZE] = settings.defaultSnoozeMinutes.coerceIn(1, 240)
             prefs[Keys.DEFAULT_SOUND] = settings.defaultSoundEnabled
@@ -128,6 +162,8 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.PERSISTENT_NOTIF_ENABLED] = settings.persistentNotificationsEnabled
             prefs[Keys.PERSISTENT_NOTIF_SCOPE] = settings.persistentNotificationScope.name
             prefs[Keys.PERSISTENT_NOTIF_BEHAVIOR] = settings.persistentNotificationBehavior.name
+            prefs[Keys.AUTO_CLEANUP_ENABLED] = settings.autoCleanupEnabled
+            prefs[Keys.COMPLETED_CLEANUP_DURATION] = settings.completedCleanupDuration.name
             if (settings.defaultAlarmSoundUri.isNullOrBlank()) {
                 prefs.remove(Keys.DEFAULT_ALARM_URI)
                 prefs[Keys.DEFAULT_ALARM_TITLE] = "System default alarm"

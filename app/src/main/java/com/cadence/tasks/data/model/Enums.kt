@@ -35,6 +35,39 @@ enum class ThemeMode(val label: String) {
 }
 
 @Serializable
+enum class AppColorTheme(
+    val label: String,
+    val primaryPreviewHex: Long,
+    val secondaryPreviewHex: Long,
+    val darkPrimaryPreviewHex: Long
+) {
+    DEFAULT("Default Tymora", 0xFF685688, 0xFF645B71, 0xFFD0BFEB),
+    BLUE("Blue", 0xFF1D4ED8, 0xFF475569, 0xFF93C5FD),
+    GREEN("Green", 0xFF15803D, 0xFF4B6355, 0xFF86EFAC),
+    PURPLE("Purple", 0xFF7C3AED, 0xFF6B5B85, 0xFFC4B5FD),
+    PINK("Pink", 0xFFBE185D, 0xFF755264, 0xFFF9A8D4),
+    ORANGE("Orange", 0xFFC2410C, 0xFF74584B, 0xFFFDBA74),
+    TEAL("Teal", 0xFF0F766E, 0xFF4A6363, 0xFF5EEAD4),
+    RED("Red", 0xFFB91C1C, 0xFF775656, 0xFFFCA5A5)
+}
+
+@Serializable
+enum class CompletedCleanupDuration(val label: String, val retentionDays: Long?) {
+    NEVER("Never automatically delete", null),
+    IMMEDIATELY("Immediately after completion", 0L),
+    ONE_DAY("After 1 day", 1L),
+    THREE_DAYS("After 3 days", 3L),
+    SEVEN_DAYS("After 7 days", 7L),
+    FOURTEEN_DAYS("After 14 days", 14L),
+    THIRTY_DAYS("After 30 days", 30L),
+    SIXTY_DAYS("After 60 days", 60L),
+    NINETY_DAYS("After 90 days", 90L);
+
+    val retentionMillis: Long?
+        get() = retentionDays?.let { it * 24L * 60L * 60L * 1000L }
+}
+
+@Serializable
 enum class EventType(val label: String) {
     ANNIVERSARY("Anniversary"),
     SPECIAL_OCCASION("Special Occasion"),

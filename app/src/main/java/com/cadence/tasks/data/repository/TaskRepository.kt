@@ -17,6 +17,7 @@ import com.cadence.tasks.data.local.IdeaMemoryEntity
 import com.cadence.tasks.data.local.PersonEntity
 import com.cadence.tasks.data.local.SavedItemEntity
 import com.cadence.tasks.data.local.VoiceRecordingEntity
+import com.cadence.tasks.data.model.CompletedCleanupDuration
 import com.cadence.tasks.data.model.IdeaCategory
 import com.cadence.tasks.data.model.Priority
 import com.cadence.tasks.data.model.RecurrenceType
@@ -35,6 +36,11 @@ import java.time.ZoneId
 data class VoiceRecordingUsage(
     val count: Int,
     val titles: List<String>
+)
+
+data class CleanupResult(
+    val deletedTasksCount: Int = 0,
+    val deletedHistoryCount: Int = 0
 )
 
 class TaskRepository(
@@ -146,6 +152,10 @@ class TaskRepository(
             dao.updateTask(updated)
             alarmScheduler.cancelTask(task.id)
             NotificationHelper.cancelTaskNotification(context, task.id)
+            val settings = preferences.getSettingsOnce()
+            if (settings.autoCleanupEnabled && settings.completedCleanupDuration == CompletedCleanupDuration.IMMEDIATELY) {
+                cleanupExpiredCompletedItems(overrideNowMillis = now)
+            }
         }
         notifyWidgetsChanged()
     }
@@ -267,6 +277,32 @@ class TaskRepository(
 
     suspend fun clearHistory() {
         dao.clearCompletionHistory()
+    }
+
+    suspend fun cleanupExpiredCompletedItems(
+        overrideNowMillis: Long = System.currentTimeMillis()
+    ): CleanupResult {
+        val settings = preferences.getSettingsOnce()
+        if (!settings.autoCleanupEnabled) return CleanupResult()
+        val retentionMillis = settings.completedCleanupDuration.retentionMillis ?: return CleanupResult()
+        val cutoffMillis = (overrideNowMillis - retentionMillis).coerceAtLeast(0L)
+
+        // Never touches incomplete tasks, upcoming reminders, or active recurring tasks (isCompleted = 0).
+        // Subtasks cascade cleanly via ForeignKey.CASCADE; saved_items.linkedTaskId uses SET_NULL.
+        val expiredTaskIds = dao.getExpiredCompletedTaskIds(cutoffMillis)
+        expiredTaskIds.forEach { taskId ->
+            alarmScheduler.cancelTask(taskId)
+            NotificationHelper.cancelTaskNotification(context, taskId)
+        }
+        val deletedTasks = dao.deleteExpiredCompletedTasks(cutoffMillis)
+        val deletedHistory = dao.deleteExpiredCompletionHistory(cutoffMillis)
+        if (deletedTasks > 0) {
+            notifyWidgetsChanged()
+        }
+        return CleanupResult(
+            deletedTasksCount = deletedTasks,
+            deletedHistoryCount = deletedHistory
+        )
     }
 
     suspend fun getPersonById(personId: Long): PersonEntity? = dao.getPersonById(personId)

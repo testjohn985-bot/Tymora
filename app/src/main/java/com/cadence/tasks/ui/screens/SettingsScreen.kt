@@ -3,7 +3,10 @@ package com.cadence.tasks.ui.screens
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,15 +23,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoDelete
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
@@ -40,6 +47,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,6 +69,8 @@ import kotlinx.coroutines.launch
 import com.cadence.tasks.alarm.NotificationHelper
 import com.cadence.tasks.data.local.CategoryEntity
 import com.cadence.tasks.data.local.VoiceRecordingEntity
+import com.cadence.tasks.data.model.AppColorTheme
+import com.cadence.tasks.data.model.CompletedCleanupDuration
 import com.cadence.tasks.data.model.PersistentNotificationBehavior
 import com.cadence.tasks.data.model.PersistentNotificationScope
 import com.cadence.tasks.data.model.ThemeMode
@@ -80,7 +90,10 @@ fun SettingsScreen(
     voiceRecordings: List<VoiceRecordingEntity> = emptyList(),
     permissionStatus: PermissionStatus,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onColorThemeChange: (AppColorTheme) -> Unit = {},
     onDynamicColorChange: (Boolean) -> Unit,
+    onAutoCleanupEnabledChange: (Boolean) -> Unit = {},
+    onCompletedCleanupDurationChange: (CompletedCleanupDuration) -> Unit = {},
     onDefaultSnoozeChange: (Int) -> Unit,
     onDefaultSoundChange: (Boolean) -> Unit,
     onDefaultVibrationChange: (Boolean) -> Unit,
@@ -164,6 +177,184 @@ fun SettingsScreen(
                                 onCheckedChange = onDynamicColorChange
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // Colour Theme
+        item {
+            val isDark = when (settings.themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Palette,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text("Colour Theme", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text(
+                        text = if (settings.useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            "Wallpaper Dynamic Colors is currently active. Selecting a colour theme below switches to that palette."
+                        } else {
+                            "Choose a coordinated Light & Dark palette for the entire app."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        AppColorTheme.entries.forEach { theme ->
+                            val isSelected = settings.colorTheme == theme &&
+                                !(settings.useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+                            val primaryDot = Color(if (isDark) theme.darkPrimaryPreviewHex else theme.primaryPreviewHex)
+                            val secondaryDot = Color(theme.secondaryPreviewHex)
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                border = BorderStroke(
+                                    width = if (isSelected) 2.dp else 1.dp,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onColorThemeChange(theme) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(modifier = Modifier.width(26.dp).height(18.dp)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .align(Alignment.CenterStart)
+                                                .clip(CircleShape)
+                                                .background(primaryDot)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .align(Alignment.CenterEnd)
+                                                .clip(CircleShape)
+                                                .background(secondaryDot)
+                                        )
+                                    }
+                                    Text(
+                                        text = theme.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = "Selected",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Completed Items Cleanup
+        item {
+            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoDelete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                Text("Completed Items Cleanup", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = "Automatically delete completed tasks, reminders, and their checklists after a chosen period.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = settings.autoCleanupEnabled,
+                            onCheckedChange = onAutoCleanupEnabledChange
+                        )
+                    }
+
+                    if (settings.autoCleanupEnabled) {
+                        Text(
+                            text = "Delete completed items:",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            CompletedCleanupDuration.entries.forEach { option ->
+                                FilterChip(
+                                    selected = settings.completedCleanupDuration == option,
+                                    onClick = { onCompletedCleanupDurationChange(option) },
+                                    label = { Text(option.label) }
+                                )
+                            }
+                        }
+                        Text(
+                            text = if (settings.completedCleanupDuration == CompletedCleanupDuration.NEVER) {
+                                "Cleanup is set to Never automatically delete, so completed items will remain stored."
+                            } else {
+                                "Completed items and past completion history will be permanently deleted ${settings.completedCleanupDuration.label.lowercase()}. Active, upcoming, incomplete items, future recurring occurrences, ideas, saved items, people, and events are never deleted."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Text(
+                            text = "Disabled — all completed items remain stored on your device until you delete them manually.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -545,7 +736,7 @@ fun SettingsScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Tymora v2.3.0 · 100% Offline & Private",
+                    text = "Tymora v2.4.0 · 100% Offline & Private",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -511,6 +511,7 @@ private fun CadenceRoot(
 
     CadenceTheme(
         themeMode = settings.themeMode,
+        colorTheme = settings.colorTheme,
         useDynamicColor = settings.useDynamicColor
     ) {
         when {
@@ -546,7 +547,10 @@ private fun CadenceRoot(
                             voiceRecordings = voiceRecordings,
                             permissionStatus = permissionStatus,
                             onThemeModeChange = viewModel::setThemeMode,
+                            onColorThemeChange = viewModel::setColorTheme,
                             onDynamicColorChange = viewModel::setUseDynamicColor,
+                            onAutoCleanupEnabledChange = viewModel::setAutoCleanupEnabled,
+                            onCompletedCleanupDurationChange = viewModel::setCompletedCleanupDuration,
                             onDefaultSnoozeChange = viewModel::setDefaultSnoozeMinutes,
                             onDefaultSoundChange = viewModel::setDefaultSoundEnabled,
                             onDefaultVibrationChange = viewModel::setDefaultVibrationEnabled,

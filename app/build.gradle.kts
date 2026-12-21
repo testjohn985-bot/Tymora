@@ -18,9 +18,9 @@ android {
         targetSdk = 35
         val ciVersionCode = (project.findProperty("versionCode") as String?)
             ?.toIntOrNull()
-            ?.coerceAtLeast(5)
-        versionCode = ciVersionCode ?: 5
-        versionName = "2.3.0"
+            ?.coerceAtLeast(6)
+        versionCode = ciVersionCode ?: 6
+        versionName = "2.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -113,6 +113,9 @@ dependencies {
 
     // Preferences DataStore
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+
+    // Offline background scheduling for automatic completed-items cleanup
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     // Offline JSON backup & restore
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")

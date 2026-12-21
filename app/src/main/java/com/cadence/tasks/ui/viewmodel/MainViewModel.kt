@@ -21,7 +21,10 @@ import com.cadence.tasks.data.local.SavedItemEntity
 import com.cadence.tasks.data.local.SubtaskEntity
 import com.cadence.tasks.data.local.TaskEntity
 import com.cadence.tasks.data.local.TaskWithDetails
+import com.cadence.tasks.data.cleanup.CompletedCleanupScheduler
 import com.cadence.tasks.data.local.VoiceRecordingEntity
+import com.cadence.tasks.data.model.AppColorTheme
+import com.cadence.tasks.data.model.CompletedCleanupDuration
 import com.cadence.tasks.data.model.IdeaCategory
 import com.cadence.tasks.data.model.PersistentNotificationBehavior
 import com.cadence.tasks.data.model.PersistentNotificationScope
@@ -405,8 +408,36 @@ class MainViewModel(
         viewModelScope.launch { preferences.setThemeMode(mode) }
     }
 
+    fun setColorTheme(theme: AppColorTheme) {
+        viewModelScope.launch { preferences.setColorTheme(theme) }
+    }
+
     fun setUseDynamicColor(enabled: Boolean) {
         viewModelScope.launch { preferences.setUseDynamicColor(enabled) }
+    }
+
+    fun setAutoCleanupEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferences.setAutoCleanupEnabled(enabled)
+            val updated = preferences.getSettingsOnce()
+            val ctx = getApplication<Application>()
+            CompletedCleanupScheduler.syncSchedule(ctx, enabled, updated.completedCleanupDuration)
+            if (enabled && updated.completedCleanupDuration.retentionMillis != null) {
+                CompletedCleanupScheduler.runNow(ctx)
+            }
+        }
+    }
+
+    fun setCompletedCleanupDuration(duration: CompletedCleanupDuration) {
+        viewModelScope.launch {
+            preferences.setCompletedCleanupDuration(duration)
+            val updated = preferences.getSettingsOnce()
+            val ctx = getApplication<Application>()
+            CompletedCleanupScheduler.syncSchedule(ctx, updated.autoCleanupEnabled, duration)
+            if (updated.autoCleanupEnabled && duration.retentionMillis != null) {
+                CompletedCleanupScheduler.runNow(ctx)
+            }
+        }
     }
 
     fun setDefaultSnoozeMinutes(minutes: Int) {

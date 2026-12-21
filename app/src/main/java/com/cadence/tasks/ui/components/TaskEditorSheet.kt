@@ -646,9 +646,11 @@ fun TaskEditorSheet(
     }
 
     if (showTimePicker) {
+        val is24Hour = android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
         val timeState = rememberTimePickerState(
             initialHour = selectedTime.hour,
-            initialMinute = selectedTime.minute
+            initialMinute = selectedTime.minute,
+            is24Hour = is24Hour
         )
         AlertDialog(
             onDismissRequest = { showTimePicker = false },

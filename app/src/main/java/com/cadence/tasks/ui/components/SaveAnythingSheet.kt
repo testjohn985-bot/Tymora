@@ -952,9 +952,11 @@ fun SaveAnythingSheet(
     }
 
     if (showTimePicker) {
+        val is24Hour = android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
         val timePickerState = rememberTimePickerState(
             initialHour = customTime.hour,
-            initialMinute = customTime.minute
+            initialMinute = customTime.minute,
+            is24Hour = is24Hour
         )
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
